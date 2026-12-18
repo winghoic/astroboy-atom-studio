@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <title>ATOM 小飛俠阿童木 使用手冊 · User Manual</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #e2e8f0;
+      font-family: "Microsoft JhengHei", "PingFang HK", "Noto Sans TC", "Segoe UI", sans-serif;
+      color: #1e293b;
+      line-height: 1.48;
+    }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+    }
+    .page:last-child {
+      page-break-after: auto;
+    }
+
+    /* ---- COVER PAGE ---- */
+    .cover-page {
+      background: linear-gradient(160deg, #e0f2fe 0%, #f8fafc 46%, #fff7ed 100%);
+    }
+    .cover-top-ribbon {
+      background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 65%, #38bdf8 100%);
+      color: #ffffff;
+      padding: 14px 26px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.6px;
+    }
+    .cover-top-ribbon .badge-pill {
+      background: #ef4444;
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .cover-hero {
+      flex: 1;
+      padding: 20px 28px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .cover-kicker {
+      display: inline-block;
+      background: #109b4e;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .cover-title {
+      margin: 0;
+      font-size: 38px;
+      font-weight: 900;
+      color: #0c4a6e;
+      line-height: 1.18;
+    }
+    .cover-title span {
+      color: #e11d48;
+    }
+    .cover-subtitle {
+      margin: 8px 0 14px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #475569;
+    }
+    .cover-avatar-stage {
+      width: 245px;
+      height: 265px;
+      background: radial-gradient(circle at 50% 48%, #ffffff 0%, #e0f2fe 65%, rgba(224,242,254,0) 75%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin: 4px 0 12px;
+    }
+    .cover-speech {
+      position: absolute;
+      top: 6px;
+      right: -135px;
+      width: 195px;
+      background: #ffffff;
+      border: 2.5px solid #0284c7;
+      border-radius: 16px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0369a1;
+      text-align: left;
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.14);
+    }
+    .cover-speech::before {
+      content: "";
+      position: absolute;
+      left: -12px;
+      top: 24px;
+      border-width: 8px 12px 8px 0;
+      border-style: solid;
+      border-color: transparent #0284c7 transparent transparent;
+    }
+    .cover-highlights {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin: 10px 0 16px;
+    }
+    .hl-chip {
+      background: #ffffff;
+      border: 2px solid #bae6fd;
+      border-radius: 14px;
+      padding: 10px 8px;
+      box-shadow: 0 3px 8px rgba(14, 165, 233, 0.08);
+    }
+    .hl-chip .ico { font-size: 24px; margin-bottom: 4px; }
+    .hl-chip .t1 { font-size: 12.5px; font-weight: 800; color: #0c4a6e; }
+    .hl-chip .t2 { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+
+    .toc-box {
+      width: 100%;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px 18px;
+      text-align: left;
+    }
+    .toc-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0284c7;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .toc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 18px;
+      font-size: 11.5px;
+    }
+    .toc-item {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px dashed #cbd5e1;
+      padding-bottom: 3px;
+    }
+    .toc-item strong { color: #0f172a; }
+    .toc-item span { color: #0284c7; font-weight: 800; }
+
+    /* ---- INNER PAGE HEADER & FOOTER ---- */
+    .pg-header {
+      background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 100%);
+      color: #ffffff;
+      padding: 12px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pg-header.green { background: linear-gradient(90deg, #059669 0%, #10b981 100%); }
+    .pg-header.orange { background: linear-gradient(90deg, #ea580c 0%, #f97316 100%); }
+    .pg-header.purple { background: linear-gradient(90deg, #7c3aed 0%, #a855f7 100%); }
+    .pg-header.rose { background: linear-gradient(90deg, #e11d48 0%, #f43f5e 100%); }
+    .pg-header.teal { background: linear-gradient(90deg, #0d9488 0%, #14b8a6 100%); }
+
+    .pg-h-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pg-num-badge {
+      background: rgba(255, 255, 255, 0.24);
+      border: 2px solid #ffffff;
+      border-radius: 10px;
+      padding: 2px 10px;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .pg-h-title {
+      font-size: 19px;
+      font-weight: 900;
+      margin: 0;
+    }
+    .pg-h-sub {
+      font-size: 11px;
+      opacity: 0.92;
+      font-weight: 600;
+    }
+    .pg-body {
+      flex: 1;
+      padding: 14px 20px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .pg-footer {
+      border-top: 1.5px solid #e2e8f0;
+      padding: 7px 22px;
+      font-size: 10.5px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+    }
+    .pg-footer .pno {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 800;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    /* ---- REUSABLE GUIDEBOOK COMPONENTS ---- */
+    .sec-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 900;
+      color: #0c4a6e;
+      border-left: 5px solid #0284c7;
+      padding-left: 9px;
+      margin: 2px 0 4px;
+    }
+    .sec-bar.red { border-color: #e11d48; color: #9f1239; }
+    .sec-bar.green { border-color: #109b4e; color: #065f46; }
+    .sec-bar.orange { border-color: #ea580c; color: #9a3412; }
+    .sec-bar.purple { border-color: #7c3aed; color: #5b21b6; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+    .card {
+      background: #f8fafc;
+      border: 1.8px solid #cbd5e1;
+      border-radius: 13px;
+      padding: 11px 13px;
+    }
+    .card.sky { background: #f0f9ff; border-color: #7dd3fc; }
+    .card.warm { background: #fff7ed; border-color: #fdba74; }
+    .card.mint { background: #ecfdf5; border-color: #6ee7b7; }
+    .card.rose { background: #fff1f2; border-color: #fda4af; }
+    .card.lilac { background: #f5f3ff; border-color: #c4b5fd; }
+
+    .card h4 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card p, .card li {
+      margin: 0;
+      font-size: 11.2px;
+      color: #334155;
+    }
+    .card ul {
+      margin: 4px 0 0;
+      padding-left: 16px;
+    }
+    .card li { margin-bottom: 3px; }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .step-card {
+      background: #ffffff;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 10px 11px;
+      position: relative;
+    }
+    .step-num {
+      display: inline-flex;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 13px;
+      align-items: center;
+      justify-content: center;
+      margin-right: 6px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      font-weight: 800;
+      font-size: 12.5px;
+      color: #0c4a6e;
+      margin-bottom: 5px;
+    }
+    .step-body { font-size: 11px; color: #334155; }
+
+    .callout-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+    .callout-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .pin {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #e11d48;
+      color: #fff;
+      font-weight: 900;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pin.blue { background: #0284c7; }
+    .pin.green { background: #109b4e; }
+
+    /* ---- SPEECH BUBBLES (KODANSHA STYLE) ---- */
+    .bubble-card {
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 9px 11px;
+    }
+    .bubble-cat {
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #ffffff;
+      background: #0284c7;
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 7px;
+    }
+    .bubble-cat.orange { background: #ea580c; }
+    .bubble-cat.green { background: #059669; }
+    .bubble-cat.rose { background: #e11d48; }
+    .bubble-cat.purple { background: #7c3aed; }
+    .bubble-cat.teal { background: #0d9488; }
+
+    .say-pill {
+      display: inline-block;
+      background: #f0f9ff;
+      border: 1.5px solid #38bdf8;
+      color: #0c4a6e;
+      font-weight: 800;
+      font-size: 11.2px;
+      padding: 3px 9px;
+      border-radius: 12px;
+      margin: 2px 3px 3px 0;
+    }
+    .say-pill.warm { background: #fff7ed; border-color: #fb923c; color: #9a3412; }
+    .say-pill.mint { background: #ecfdf5; border-color: #34d399; color: #065f46; }
+    .say-pill.rose { background: #fff1f2; border-color: #fb7185; color: #9f1239; }
+    .say-pill.lilac { background: #f5f3ff; border-color: #a78bfa; color: #5b21b6; }
+
+    .say-desc {
+      font-size: 10.6px;
+      color: #475569;
+      margin-top: 3px;
+    }
+
+    /* ---- CHEST SCREEN MOCKUPS ---- */
+    .chest-mock {
+      background: #071326;
+      border: 4px solid #334155;
+      border-radius: 14px;
+      padding: 8px 10px;
+      color: #e0f2fe;
+      height: 158px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.2);
+    }
+    .cm-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      color: #7dd3fc;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+      padding-bottom: 3px;
+    }
+    .cm-tabs span {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #0f172a;
+      margin-left: 2px;
+      font-weight: 700;
+    }
+    .cm-tabs span.on { background: #0284c7; color: #fff; }
+    .cm-clock-big {
+      text-align: center;
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 1;
+      color: #e0f2fe;
+      letter-spacing: -2px;
+    }
+    .cm-clock-date { text-align: center; font-size: 10px; color: #bae6fd; margin-top: 2px; }
+    .cm-clock-pill {
+      margin: 4px auto 0;
+      font-size: 9px;
+      background: rgba(14, 165, 233, 0.25);
+      border: 1px solid #38bdf8;
+      border-radius: 99px;
+      padding: 2px 8px;
+    }
+    .cm-grid6 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      flex: 1;
+      margin: 5px 0 4px;
+    }
+    .cm-tile {
+      background: #0f1d36;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .cm-tile.red { background: #450a0a; border-color: #f87171; }
+    .cm-subbar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+      font-size: 8px;
+      text-align: center;
+    }
+    .cm-subbar span {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 2px 0;
+    }
+    .cm-term {
+      flex: 1;
+      font-family: Consolas, monospace;
+      font-size: 9.2px;
+      margin: 5px 0;
+      line-height: 1.4;
+    }
+    .cm-hgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      flex: 1;
+      margin: 5px 0;
+    }
+    .cm-hcard {
+      background: #0f1d36;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 8.5px;
+    }
+    .cm-hcard b { font-size: 13px; color: #4ade80; display: block; }
+
+    /* ---- QA & TABLES ---- */
+    .qa-box {
+      background: #ffffff;
+      border: 1.8px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 8px 11px;
+    }
+    .qa-q {
+      font-weight: 900;
+      font-size: 11.5px;
+      color: #e11d48;
+      margin-bottom: 3px;
+    }
+    .qa-a {
+      font-size: 11px;
+      color: #1e293b;
+    }
+    .qa-a b { color: #059669; }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .mini-table th {
+      background: #0284c7;
+      color: #fff;
+      padding: 5px 8px;
+      text-align: left;
+      font-weight: 800;
+    }
+    .mini-table td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 5px 8px;
+    }
+    .mini-table tr:nth-child(even) td { background: #f8fafc; }
+
+    .swatch-strip {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .sw {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid #334155;
+      display: inline-block;
+    }
+    .tag-pill {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-right: 4px;
+    }
+    code {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 1: COVER PAGE (KODANSHA GUIDEBOOK STYLE)                         -->
+  <!-- ===================================================================== -->
+  <section class="page cover-page">
+    <div class="cover-top-ribbon">
+      <span>🤖 KODANSHA ATOM · CANTONESE AI EDITION</span>
+      <span class="badge-pill">中文 / English 彩色圖解手冊</span>
+    </div>
+
+    <div class="cover-hero">
+      <div class="cover-kicker">十萬馬力廣東話升級版 · FULL ORIGINAL FEATURES RESTORED</div>
+      <h1 class="cover-title">小飛俠 <span>阿童木</span> 使用手冊</h1>
+      <p class="cover-subtitle">ATOM Studio User Manual &amp; Cantonese Voice Guidebook</p>
+
+      <div class="cover-avatar-stage">
+        <!-- Iconic Chibi Astro Boy Vector Illustration -->
+        <svg width="225" height="250" viewBox="0 0 360 400" xmlns="http://www.w3.org/2000/svg">
+          <g>
+            <rect x="139" y="246" width="36" height="46" rx="4" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <rect x="185" y="246" width="36" height="46" rx="4" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <rect x="135" y="294" width="44" height="40" rx="5" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+            <rect x="129" y="284" width="52" height="19" rx="9" fill="#ef2323" stroke="#b91c1c" stroke-width="3" />
+            <path d="M107,366 C107,334 130,322 156,322 C173,322 180,334 180,366 Z" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+            <rect x="181" y="294" width="44" height="40" rx="5" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+            <rect x="179" y="284" width="52" height="19" rx="9" fill="#ef2323" stroke="#b91c1c" stroke-width="3" />
+            <path d="M180,366 C180,334 187,322 204,322 C230,322 253,334 253,366 Z" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+          </g>
+          <!-- Right Arm raised waving -->
+          <g transform="translate(131, 182) rotate(32)">
+            <rect x="-13" y="-12" width="26" height="44" rx="12" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <g transform="translate(0, 28) rotate(12)">
+              <rect x="-12" y="-4" width="24" height="34" rx="10" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <path d="M-21,24 C-26,38 -20,62 -2,64 C13,65 24,54 24,39 C24,25 14,19 2,20 C-8,19 -17,19 -21,24 Z" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            </g>
+          </g>
+          <!-- Left Arm -->
+          <g transform="translate(229, 182) rotate(-18)">
+            <rect x="-13" y="-12" width="26" height="44" rx="12" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <g transform="translate(0, 28)">
+              <rect x="-12" y="-4" width="24" height="34" rx="10" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <path d="M21,24 C26,38 20,62 2,64 C-13,65 -24,54 -24,39 C-24,25 -14,19 -2,20 C8,19 17,19 21,24 Z" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            </g>
+          </g>
+          <!-- Torso & Chest Screen -->
+          <path d="M138,176 C138,166 146,162 158,162 L202,162 C214,162 222,166 222,176 L220,224 L140,224 Z" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+          <rect x="155" y="177" width="50" height="36" rx="6" fill="#071326" stroke="#0284c7" stroke-width="2.8" />
+          <text x="180" y="198" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="900">12:00</text>
+          <text x="180" y="208" text-anchor="middle" fill="#86efac" font-size="6.5" font-weight="700">小飛俠 READY</text>
+          <path d="M140,235 L220,235 L218,246 C214,264 198,270 180,270 C162,270 146,264 142,246 Z" fill="#404347" stroke="#2d3033" stroke-width="2.5" />
+          <rect x="136" y="218" width="88" height="22" rx="4" fill="#109b4e" stroke="#0c783b" stroke-width="2.8" />
+          <!-- Head -->
+          <rect x="167" y="150" width="26" height="16" rx="6" fill="#f7bda2" stroke="#e29475" stroke-width="2.5" />
+          <g transform="translate(180, 108)">
+            <ellipse cx="-52" cy="18" rx="11" ry="13" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <ellipse cx="52" cy="18" rx="11" ry="13" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <path d="M-50,20 C-58,-18 -40,-56 -4,-82 L0,-52 C32,-52 54,-30 56,-2 L90,-6 L56,18 C52,22 46,22 44,18 L-44,18 C-46,22 -49,22 -50,20 Z" fill="#404347" stroke="#313438" stroke-width="3" />
+            <path d="M34,-37 C42,-30 47,-22 49,-14" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="51" cy="-5" r="2.8" fill="#ffffff" />
+            <ellipse cx="0" cy="14" rx="48" ry="43" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <path d="M-47,12 C-46,-14 -32,-29 -17,-34 L0,-14 L20,-33 C37,-27 46,-10 47,14 C49,-20 34,-45 0,-46 C-34,-45 -49,-20 -47,12 Z" fill="#404347" />
+            <path d="M-32,-12 C-27,-22 -14,-22 -9,-12" fill="none" stroke="#313438" stroke-width="3" stroke-linecap="round" />
+            <path d="M9,-12 C14,-22 27,-22 32,-12" fill="none" stroke="#313438" stroke-width="3" stroke-linecap="round" />
+            <!-- Glowing Astro Cyan Eyes -->
+            <ellipse cx="-21" cy="14" rx="14" ry="20" fill="none" stroke="#00e5ff" stroke-width="4" opacity="0.7" />
+            <ellipse cx="-21" cy="14" rx="11" ry="17" fill="#ffffff" stroke="#313438" stroke-width="2.5" />
+            <ellipse cx="-20" cy="11" rx="8.5" ry="13.5" fill="#404347" />
+            <ellipse cx="-16" cy="10" rx="3.4" ry="5.5" fill="#ffffff" />
+            <ellipse cx="21" cy="14" rx="14" ry="20" fill="none" stroke="#00e5ff" stroke-width="4" opacity="0.7" />
+            <ellipse cx="21" cy="14" rx="11" ry="17" fill="#ffffff" stroke="#313438" stroke-width="2.5" />
+            <ellipse cx="20" cy="11" rx="8.5" ry="13.5" fill="#404347" />
+            <ellipse cx="24" cy="10" rx="3.4" ry="5.5" fill="#ffffff" />
+            <path d="M-7,36 Q0,44 7,36 Z" fill="#ec7b94" stroke="#db637f" stroke-width="1.8" />
+          </g>
+        </svg>
+
+        <div class="cover-speech">
+          哈囉！我係十萬馬力嘅<strong>小飛俠</strong>！隨時叫我個名，我就聽得明廣東話幫你啦！
+        </div>
+      </div>
+
+      <div class="cover-highlights">
+        <div class="hl-chip">
+          <div class="ico">🗣️</div>
+          <div class="t1">廣東話免提喚醒</div>
+          <div class="t2">叫「小飛俠」即對話<br/>小男孩機械人聲</div>
+        </div>
+        <div class="hl-chip">
+          <div class="ico">📺</div>
+          <div class="t1">全彩胸口觸控</div>
+          <div class="t2">時鐘・選單・對話<br/>播 1980 經典動畫</div>
+        </div>
+        <div class="hl-chip">
+          <div class="ico">👁️</div>
+          <div class="t1">家居監控 + AI視覺</div>
+          <div class="t2">睇世界・防盜移動偵測<br/>Telegram &amp; 電郵警報</div>
+        </div>
+        <div class="hl-chip">
+          <div class="ico">✨</div>
+          <div class="t1">講談社全功能還原</div>
+          <div class="t2">天氣・新聞・占卜・遊戲<br/>落語・好朋友・自我檢查</div>
+        </div>
+      </div>
+
+      <div class="toc-box">
+        <div class="toc-title">📖 手冊目錄 · Table of Contents</div>
+        <div class="toc-grid">
+          <div class="toc-item"><strong>1. 認識你的小飛俠與安全開機 3 步曲</strong><span>P.2</span></div>
+          <div class="toc-item"><strong>2. 同小飛俠講廣東話！語音指令大全</strong><span>P.3</span></div>
+          <div class="toc-item"><strong>3. 胸口 320×240 全彩觸控螢幕圖解</strong><span>P.4</span></div>
+          <div class="toc-item"><strong>4. 工作台 (1–3)：任務教學・動作・AI</strong><span>P.5</span></div>
+          <div class="toc-item"><strong>5. 家居監控・AI 視覺・9 項自我檢查</strong><span>P.6</span></div>
+          <div class="toc-item"><strong>6. 原裝講談社特技・遊戲・故事・朋友</strong><span>P.7</span></div>
+          <div class="toc-item"><strong>7. 個人設定・定時習慣・常見問題 Q&amp;A</strong><span>P.8</span></div>
+          <div class="toc-item"><strong>GitHub 開源專案：astroboy-atom-studio</strong><span>✓</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>Kodansha ATOM (Astro Boy) — Standalone Cantonese AI Studio</span>
+      <span class="pno">P.1</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 2: MEET YOUR ATOM, SAFETY & 3-STEP QUICK START                   -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 1</span>
+        <div>
+          <h2 class="pg-h-title">認識你的小飛俠與開機 3 步曲</h2>
+          <div class="pg-h-sub">Meet Your ATOM · Hardware Map, Safety Lock &amp; First Boot</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">🤖</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="sec-bar">① 開機即用 3 步曲 (3-Step Quick Start)</div>
+      <div class="step-row">
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">1</span>插電開機 Power On</div>
+          <div class="step-body">確認已插入備用記憶卡並接上火牛電源，開啟小飛俠電源開關。約 <strong>45 秒</strong> 後胸口會亮起全彩香港時鐘，雙眼亮起天藍色光！</div>
+        </div>
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">2</span>直接叫「小飛俠」</div>
+          <div class="step-body">唔使開電腦！直接用廣東話叫 <strong>「小飛俠，而家幾點？」</strong> 或輕觸胸口時鐘打開選單，即刻可以互動！</div>
+        </div>
+        <div class="step-card">
+          <div class="step-head"><span class="step-num">3</span>打開工作台網頁</div>
+          <div class="step-body">手機或電腦連同一個 Wi-Fi，瀏覽器打開 <code>http://&lt;ATOM_IP&gt;:8080</code>，輸入管理員密碼即可遙控、教動作同睇閉路電視！</div>
+        </div>
+      </div>
+
+      <div class="sec-bar green">② 小飛俠全身硬件部位圖解 (Hardware Features)</div>
+      <div class="callout-list">
+        <div class="callout-item"><span class="pin">1</span><div><strong>額頭鏡頭 (Forehead Camera)</strong><br/>拍攝 640×480 實時畫面，用於家居監控、AI 視覺「睇世界」、影相及估年齡遊戲。</div></div>
+        <div class="callout-item"><span class="pin">2</span><div><strong>頭頂摸頭感應 (POT センサー)</strong><br/>輕摸頭頂可觸發撒嬌回應、取消目前動作，或一拍切換靜音模式（Tab 6 可自訂）。</div></div>
+        <div class="callout-item"><span class="pin blue">3</span><div><strong>物理 RGB 發光雙眼 (Eye LEDs)</strong><br/>支援任意顏色、常亮 / 閃爍 / 彩虹模式；占卜時會自動轉成你的今日幸運色！</div></div>
+        <div class="callout-item"><span class="pin blue">4</span><div><strong>320×240 全彩胸口觸控屏</strong><br/>已永久修復全彩顯示 (<code>fix_lcd_idmoff.py</code>)，待機係大字時鐘，講嘢係字幕終端機，仲播到 1980 動畫！</div></div>
+        <div class="callout-item"><span class="pin green">5</span><div><strong>8 個上半身活躍關節</strong><br/>頭部上下左右 (ID 2–3) + 雙臂雙肘 (ID 4–9)，流暢揮手、跳舞、擺甫士及玩舉旗仔。</div></div>
+        <div class="callout-item"><span class="pin green">6</span><div><strong>雙腳坐定安全鎖 (ID 10–19)</strong><br/>系統<strong>預設鎖定全部 10 個腳部摩打</strong>，確保坐喺枱面絕對唔會跌親！</div></div>
+        <div class="callout-item"><span class="pin">7</span><div><strong>內置 USB 咪高峰 + HiFiBerry 喇叭</strong><br/>支援免提廣東話收音（帶防回音技術）及小男孩阿童木機械聲廣東話朗讀。</div></div>
+        <div class="callout-item"><span class="pin">8</span><div><strong>免拆卡 Wi-Fi 無線更新 (OTA)</strong><br/>原裝講談社記憶卡安全保存唔會改動；所有設定與程式都可透過網頁或 Wi-Fi 直接更新。</div></div>
+      </div>
+
+      <div class="sec-bar red">③ 三大安全保護須知 (Important Safety Rules)</div>
+      <div class="grid-3">
+        <div class="card rose">
+          <h4>🛡️ 上半身安全鎖</h4>
+          <p>頂部 <strong>Upper-Body Lock</strong> 預設打勾，只會郁動頭部同雙手。除非裝咗穩固企架，否則請保持鎖定雙腳。</p>
+        </div>
+        <div class="card warm">
+          <h4>🛑 緊急停止 E-STOP</h4>
+          <p>隨時撳右上角紅色 <strong>E-STOP</strong> 掣，或者大聲講 <strong>「小飛俠，停！」</strong>，就會即時煞停全部摩打同音樂。</p>
+        </div>
+        <div class="card sky">
+          <h4>🔒 密碼與私隱保護</h4>
+          <p>工作台受管理員密碼保護，防止外人亂改設定。所有 API Key、Telegram Token 及電郵密碼只存於機身本地。</p>
+        </div>
+      </div>
+
+      <div class="card mint">
+        <h4>💻 電腦離線模擬器模式 (Offline Simulator on PC)</h4>
+        <p>就算小飛俠未開機，你都可以喺電腦試玩全部介面與動作教學：執行 <code>python run_studio.py</code> 然後打開 <code>http://127.0.0.1:8080</code>！</p>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 認識硬件與安全須知</span>
+      <span class="pno">P.2</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 3: HANDS-FREE CANTONESE VOICE COMMANDS (SPEECH BUBBLES!)         -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header orange">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 2</span>
+        <div>
+          <h2 class="pg-h-title">同小飛俠講廣東話！免提語音指令大全</h2>
+          <div class="pg-h-sub">Hands-Free 「小飛俠」 Cantonese Voice Command Cheat Sheet</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">🗣️</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="card sky" style="padding:8px 13px;">
+        <p style="font-size:12px;">💡 <strong>使用貼士：</strong>平時唔使撳任何掣！只要叫一聲 <strong>「小飛俠」</strong>（或「阿童木」）再加指令，例如 <strong>「小飛俠，今日天氣點呀？」</strong>，佢就會點頭並用小男孩機械人聲即時用廣東話答你！</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="bubble-card">
+          <span class="bubble-cat">⏰ 喚醒・報時・停止</span><br/>
+          <span class="say-pill">小飛俠</span>
+          <span class="say-pill">而家幾點呀？</span>
+          <span class="say-pill">今日幾號星期幾？</span>
+          <span class="say-pill">停！ / 唔好郁</span>
+          <span class="say-pill">返去休息 / 拜拜</span>
+          <div class="say-desc">叫「返去休息」會熄眼燈並變回胸口待機時鐘；叫「停」即時停片停舞。</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat orange">🌤️ 天氣・新聞・星座占卜</span><br/>
+          <span class="say-pill warm">今日天氣點呀？</span>
+          <span class="say-pill warm">報新聞 / 有咩新聞？</span>
+          <span class="say-pill warm">占卜白羊座運程</span>
+          <span class="say-pill warm">今日星座占卜</span>
+          <div class="say-desc">即時讀取<strong>香港天文台</strong>氣溫濕度與 <strong>RTHK</strong> 新聞頭條；占卜更會將雙眼轉成幸運色！</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat rose">💃 跳舞・1980 卡通・唱歌</span><br/>
+          <span class="say-pill rose">跳舞 / 跳幸運曲奇</span>
+          <span class="say-pill rose">跳世界唯一嘅花</span>
+          <span class="say-pill rose">做廣播體操</span>
+          <span class="say-pill rose">播卡通片 / 播第2集</span>
+          <span class="say-pill rose">唱歌 / 唱小星星</span>
+          <div class="say-desc">播放講談社原裝 8 套跳舞、12 首原裝歌曲及 5 集 1980 年《鐵臂阿童木》全彩胸口動畫。</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat purple">💡 眼燈顏色・甫士・打招呼</span><br/>
+          <span class="say-pill lilac">擺個阿童木甫士</span>
+          <span class="say-pill lilac">轉紅色眼燈</span>
+          <span class="say-pill lilac">彩虹眼燈 / 藍色閃燈</span>
+          <span class="say-pill lilac">熄眼燈</span>
+          <span class="say-pill lilac">揮手 / 舉手慶祝 / 鞠躬</span>
+          <div class="say-desc">支援紅、橙、黃、綠、天藍、藍、紫、粉紅、白、彩虹及閃爍模式！</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat green">👁️ AI 視覺・影相・望周圍</span><br/>
+          <span class="say-pill mint">你見到啲乜？</span>
+          <span class="say-pill mint">睇下我手上拎住咩？</span>
+          <span class="say-pill mint">幫我影張相</span>
+          <span class="say-pill mint">影張相寄畀我</span>
+          <span class="say-pill mint">望左邊 / 右邊 / 上面 / 前面</span>
+          <div class="say-desc">影相會倒數「3、2、1、笑一笑！」加白色眼燈閃光，更可自動經 Telegram/電郵傳畀你。</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat teal">🎮 遊戲・故事・落語</span><br/>
+          <span class="say-pill">玩猜謎語</span>
+          <span class="say-pill">詞語接龍</span>
+          <span class="say-pill">玩舉旗仔 (簡單/困難)</span>
+          <span class="say-pill">玩香港地理問答 / 阿童木問答</span>
+          <span class="say-pill">估下我幾歲</span>
+          <span class="say-pill">講壽限無 / 時蕎麥麵 / 孤寒鬼鐵鎚</span>
+          <div class="say-desc">玩緊遊戲直接答「A/B/C」、「畀個貼士」、「開估」或「唔玩啦」就得！</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat orange">👥 朋友口訊・生日歌・行程・電郵</span><br/>
+          <span class="say-pill warm">幫我留口訊畀小明：今晚食飯</span>
+          <span class="say-pill warm">有冇我嘅口訊？</span>
+          <span class="say-pill warm">唱生日歌畀小明</span>
+          <span class="say-pill warm">今日有咩行程？</span>
+          <span class="say-pill warm">有冇新電郵？</span>
+          <div class="say-desc">幫屋企人互相傳話、記低生日同唱生日歌，仲會讀出 Google 行事曆同新電郵標題！</div>
+        </div>
+
+        <div class="bubble-card">
+          <span class="bubble-cat">🔊 音量・語速・靜音・檢查</span><br/>
+          <span class="say-pill">大聲啲 / 細聲啲</span>
+          <span class="say-pill">講快啲 / 講慢啲</span>
+          <span class="say-pill">靜音模式 / 解除靜音</span>
+          <span class="say-pill">自我介紹</span>
+          <span class="say-pill">幾多電？ / 開風扇</span>
+          <span class="say-pill">全身自我檢查</span>
+          <div class="say-desc">隨時用語音調節大細聲、語速、開關散熱風扇，或啟動講談社原裝 9 項全身檢查！</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 廣東話免提語音指令大全</span>
+      <span class="pno">P.3</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 4: INTERACTIVE 320x240 CHEST TOUCHSCREEN GUIDE                   -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header teal">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 3</span>
+        <div>
+          <h2 class="pg-h-title">胸口 320×240 全彩觸控螢幕操作圖解</h2>
+          <div class="pg-h-sub">Interactive Built-In Chest Touchscreen — 4 Modes at Your Fingertips</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">📺</span>
+    </div>
+
+    <div class="pg-body">
+      <p style="margin:0;font-size:12px;color:#334155;">小飛俠胸口螢幕已升級為<strong>全彩互動觸控介面</strong>，無需手機或電腦，用手指輕觸頂部 4 個分頁掣（<strong>時鐘 · 選單 · 對話 · 健康</strong>）即可直接操作！</p>
+
+      <div class="grid-2">
+        <!-- Mockup 1: Smart Clock -->
+        <div class="card sky">
+          <h4>① 時鐘模式 (Smart Clock · 待機預設)</h4>
+          <div class="chest-mock">
+            <div class="cm-top">
+              <span>● ATOM · 小飛俠</span>
+              <div class="cm-tabs"><span class="on">時鐘</span><span>選單</span><span>對話</span><span>健康</span></div>
+            </div>
+            <div>
+              <div class="cm-clock-big">14:35</div>
+              <div class="cm-clock-date">2026年12月19日 · 星期六</div>
+              <div style="text-align:center;"><span class="cm-clock-pill">👂 隨時叫「小飛俠」· 輕觸開啟選單</span></div>
+            </div>
+            <div class="cm-top" style="border-top:1px solid rgba(56,189,248,0.2);border-bottom:none;padding-top:3px;">
+              <span>● ONLINE</span><span>🔋 96% ⚡ · 🌡️ 48°C</span><span>NEUTRAL</span>
+            </div>
+          </div>
+          <p style="margin-top:6px;">超大字體自動同步香港時間。<strong>輕觸時鐘畫面任何位置</strong>，即可打開 3×2 大按鍵觸控選單！</p>
+        </div>
+
+        <!-- Mockup 2: Touch Menu -->
+        <div class="card warm">
+          <h4>② 選單模式 (3×2 大按鍵快捷選單)</h4>
+          <div class="chest-mock">
+            <div class="cm-top">
+              <span>● ATOM · 小飛俠</span>
+              <div class="cm-tabs"><span>時鐘</span><span class="on">選單</span><span>對話</span><span>健康</span></div>
+            </div>
+            <div class="cm-grid6">
+              <div class="cm-tile">🎙️<br/>講廣東話</div>
+              <div class="cm-tile">👁️<br/>睇下前面</div>
+              <div class="cm-tile">💃<br/>跳阿童木舞</div>
+              <div class="cm-tile">📺<br/>播卡通片</div>
+              <div class="cm-tile">💡<br/>換眼燈色</div>
+              <div class="cm-tile red">⏹<br/>全部停止</div>
+            </div>
+            <div class="cm-subbar">
+              <span>🌤️ 天氣</span><span>📰 新聞</span><span>🦸 甫士</span><span>🚨 監控</span>
+            </div>
+          </div>
+          <p style="margin-top:6px;">專為手指觸控設計！一按即講廣東話、AI 睇前面、跳舞、播 1980 卡通、換眼燈、查天氣新聞或一鍵停止。</p>
+        </div>
+
+        <!-- Mockup 3: Live Terminal -->
+        <div class="card mint">
+          <h4>③ 對話模式 (實時廣東話字幕終端)</h4>
+          <div class="chest-mock">
+            <div class="cm-top">
+              <span>● ATOM · 小飛俠</span>
+              <div class="cm-tabs"><span>時鐘</span><span>選單</span><span class="on">對話</span><span>健康</span></div>
+            </div>
+            <div class="cm-term">
+              <div style="color:#93c5fd;">MIC &gt; 小飛俠，今日天氣點呀？</div>
+              <div style="color:#86efac;">ATOM &gt; 香港天文台現時氣溫大約 21 度，相對濕度 74%，大致多雲...</div>
+              <div style="color:#fcd34d;">[EYE] Eye LED → Astro Cyan</div>
+            </div>
+            <div class="cm-top" style="border-top:1px solid rgba(56,189,248,0.2);border-bottom:none;padding-top:3px;">
+              <span>Clock in 15s</span><span>ACTIVE</span>
+            </div>
+          </div>
+          <p style="margin-top:6px;">每次同小飛俠傾計時<strong>自動切換</strong>顯示實時廣東話對話字幕，15 秒冇新對話後自動變返大字時鐘。</p>
+        </div>
+
+        <!-- Mockup 4: Health Monitor -->
+        <div class="card lilac">
+          <h4>④ 健康模式 (電量・溫度・風扇・自檢)</h4>
+          <div class="chest-mock">
+            <div class="cm-top">
+              <span>● ATOM · 小飛俠</span>
+              <div class="cm-tabs"><span>時鐘</span><span>選單</span><span>對話</span><span class="on">健康</span></div>
+            </div>
+            <div class="cm-hgrid">
+              <div class="cm-hcard">🔋 電池 / 電源<b>96% ⚡</b></div>
+              <div class="cm-hcard">🌡️ CPU 溫度<b>48°C</b></div>
+              <div class="cm-hcard">⚙️ 關節溫度<b>36°C</b></div>
+              <div class="cm-hcard">🌀 散熱風扇<b>AUTO</b></div>
+            </div>
+            <div class="cm-subbar" style="grid-template-columns:repeat(3,1fr);">
+              <span style="border-color:#4ade80;color:#86efac;">👂 免提: ON</span>
+              <span>🩺 自我檢查</span>
+              <span>🔄 更新</span>
+            </div>
+          </div>
+          <p style="margin-top:6px;">實時查看電量、CPU 與摩打溫度；輕觸風扇卡可手動開關散熱，或直接一按啟動 <strong>9 項自我檢查</strong>！</p>
+        </div>
+      </div>
+
+      <div class="card sky">
+        <h4>🎬 胸口播放 1980《鐵臂阿童木》全彩動畫小貼士</h4>
+        <p>當播放原廠 1980 動畫或廣播體操影片時，系統會自動暫停時鐘讓出全個 320×240 螢幕以全彩流暢播片；影片播完或按「停止」後會自動恢復顯示時鐘！</p>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 胸口全彩觸控螢幕圖解</span>
+      <span class="pno">P.4</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 5: ATOM STUDIO WEB CONSOLE (TABS 1-3 + LEFT STAGE)               -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header purple">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 4</span>
+        <div>
+          <h2 class="pg-h-title">阿童木任務工作台：教學・動作・廣東話 AI</h2>
+          <div class="pg-h-sub">ATOM Studio Web Console — Live Stage &amp; Tabs 1 to 3</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">🎛️</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="sec-bar purple">左側常駐面板：實時阿童木舞台 (Live Upper-Body Stage)</div>
+      <div class="grid-2">
+        <div class="card lilac">
+          <h4>💡 物理眼燈顏色控制 (Eye Light Bar)</h4>
+          <p>一按即切換小飛俠真實雙眼 RGB 燈光，支援 <strong>常亮 (Solid)</strong>、<strong>閃爍 (Blink)</strong> 及 <strong>七彩彩虹 (Rainbow)</strong> 模式，亦可用調色盤自選任何顏色！</p>
+          <div class="swatch-strip">
+            <span class="sw" style="background:#00e5ff;"></span>
+            <span class="sw" style="background:#ff2222;"></span>
+            <span class="sw" style="background:#ff6b00;"></span>
+            <span class="sw" style="background:#ffe600;"></span>
+            <span class="sw" style="background:#00e640;"></span>
+            <span class="sw" style="background:#0044ff;"></span>
+            <span class="sw" style="background:#b400ff;"></span>
+            <span class="sw" style="background:#ff3399;"></span>
+            <span class="sw" style="background:#ffffff;"></span>
+            <span class="sw" style="background:#111827;"></span>
+          </div>
+        </div>
+        <div class="card sky">
+          <h4>👦🤖 廣東話小男孩機械人聲線 (Voice Sound)</h4>
+          <ul>
+            <li><strong>小男孩阿童木機械聲 (預設)：</strong>最貼近原版小飛俠嘅可愛童聲＋機械混響！</li>
+            <li><strong>男童機械聲 / 自然小男孩廣東話 / 重金屬機械聲</strong> 隨時自由切換，撳「Test Robot Voice」即試聽。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-bar">分頁 1：Task Studio 任務教學 — 唔使寫程式教佢新任務！</div>
+      <div class="card mint">
+        <h4>📝 點樣教小飛俠一個全新廣東話任務？（3 個簡單步驟）</h4>
+        <div class="grid-3" style="margin-top:6px;">
+          <div style="background:#fff;padding:7px 9px;border-radius:9px;border:1px solid #a7f3d0;font-size:11px;">
+            <strong style="color:#059669;">1. 改名＋設語音觸發詞</strong><br/>撳 <code>+ New Task</code>，輸入任務名稱同廣東話觸發詞（例如：<code>早晨, 叫醒我</code>）。
+          </div>
+          <div style="background:#fff;padding:7px 9px;border-radius:9px;border:1px solid #a7f3d0;font-size:11px;">
+            <strong style="color:#059669;">2. 自由砌步驟積木</strong><br/>加入 <code>🗣️ 講廣東話</code>、<code>🤖 做動作</code>、<code>💡 轉眼燈</code>、<code>😊 換表情</code>、<code>⏱️ 等待</code>。
+          </div>
+          <div style="background:#fff;padding:7px 9px;border-radius:9px;border:1px solid #a7f3d0;font-size:11px;">
+            <strong style="color:#059669;">3. 儲存並即刻試玩</strong><br/>撳 <strong>Save &amp; Run</strong>！以後只要口講你設嘅觸發詞，小飛俠就會自動執行！
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-bar orange">分頁 2：Upper-Body Action Teacher 上半身動作教學</div>
+      <div class="card warm">
+        <h4>🦾 親手編排專屬動作關鍵格 (Keyframe Choreography)</h4>
+        <p>拉動 <strong>頭部（上下／左右）</strong> 及 <strong>左右手肩關節／手肘</strong> 共 8 條滑桿擺出靚甫士 → 揀埋想配襯嘅 <strong>眼燈顏色</strong> → 撳 <strong>+ Capture Keyframe</strong> 記錄每一格 → 調整每格速度（ms）後撳 <strong>Save &amp; Play Motion</strong>！所有動作都會安全鎖住雙腳。</p>
+      </div>
+
+      <div class="sec-bar">分頁 3：Cantonese AI 廣東話智能對話 (支援 4 大 AI 引擎)</div>
+      <div class="grid-2">
+        <div class="card sky">
+          <h4>🧠 香港直連多模型 AI 選擇</h4>
+          <table class="mini-table" style="margin-top:4px;">
+            <tr><th>AI 引擎</th><th>預設模型</th><th>香港直連</th></tr>
+            <tr><td><strong>OpenRouter (推薦)</strong></td><td>Muse Ember 1.1 (Free)</td><td>✅ 免費直連</td></tr>
+            <tr><td><strong>DeepSeek</strong></td><td>deepseek-chat</td><td>✅ 直連</td></tr>
+            <tr><td><strong>xAI Grok</strong></td><td>grok-4-latest</td><td>✅ 直連</td></tr>
+            <tr><td><strong>Google Gemini</strong></td><td>gemini-3.5-flash-lite</td><td>自動備援</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <h4>🎙️ 4 種廣東話互動方式</h4>
+          <ul>
+            <li><strong>👂 ATOM Always-On (免提長開)：</strong>機身咪高峰全天候待命，隨時叫「小飛俠」即醒（可調高／標準／低靈敏度）。</li>
+            <li><strong>🤖 ATOM Mic (4s)：</strong>即時用機械人機身咪錄 4 秒。</li>
+            <li><strong>🎙️ Record / Dictate：</strong>用手機或電腦咪高峰講廣東話。</li>
+            <li><strong>⌨️ 文字輸入：</strong>直接打廣東話同佢傾計，AI 更識得自動幫你創作新動作同任務！</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 任務工作台 (Tab 1–3)</span>
+      <span class="pno">P.5</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 6: HOME SURVEILLANCE, AI VISION & 9-POINT SELF-DIAGNOSIS         -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header rose">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 5</span>
+        <div>
+          <h2 class="pg-h-title">家居監控・AI 睇世界・9 項自我檢查</h2>
+          <div class="pg-h-sub">Tab 4 Home Surveillance, Telegram/Email Alerts, AI Vision &amp; Self-Diagnosis</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">🚨</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="sec-bar red">① 額頭鏡頭家居監控與 9 方位轉頭巡邏 (Tab 4)</div>
+      <div class="grid-2">
+        <div class="card sky">
+          <h4>🎥 9 方位雲台轉頭＋自動巡邏</h4>
+          <p>用 9 個方向掣（左上、上、右上、最左、正中、最右、左下、下、右下）靈活轉動小飛俠個頭，睇清房間每個角落！</p>
+          <ul>
+            <li><strong>🔄 Auto-Patrol：</strong>自動定時左右掃視房間。</li>
+            <li><strong>📷 Privacy Shutter：</strong>一鍵開啟私隱保護模式遮蔽畫面。</li>
+            <li><strong>👁️ 問 AI Vision：</strong>輸入任何廣東話問題（如「枱面有冇鎖匙？」），小飛俠即時分析鏡頭畫面並開口答你！</li>
+          </ul>
+        </div>
+
+        <div class="card rose">
+          <h4>🚨 實時動態偵測＋Telegram / 電郵相片警報</h4>
+          <p>開啟 <strong>Armed (戒備)</strong> 後，小飛俠會持續比對鏡頭畫面（轉頭後自動暫停 2.8 秒防誤報）：</p>
+          <ul>
+            <li><strong>📱 Telegram Bot：</strong>填入 <code>@BotFather</code> Token 及 <code>@userinfobot</code> Chat ID，一有動靜即刻傳現場相片＋AI 廣東話描述到你手機！</li>
+            <li><strong>📧 Email (SMTP)：</strong>支援 Gmail 應用程式密碼自動寄出現場相片。</li>
+            <li><strong>🤫 靜音防盜模式：</strong>發現入侵靜靜通知手機，唔出聲打草驚蛇！</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-bar green">② 講談社原裝 9 項全身自我檢查 (自己診断 / Self-Diagnosis)</div>
+      <div class="card mint">
+        <p style="margin-bottom:8px;">想檢查小飛俠所有零件係咪健康正常？隨時撳工作台左側 <strong>🩺 自我檢查</strong>、胸口螢幕「健康」頁 <strong>🩺 自我檢查</strong>，或直接講 <strong>「小飛俠，全身自我檢查」</strong>！小飛俠會逐項測試並用廣東話匯報結果：</p>
+        <div class="grid-3">
+          <div class="callout-item"><span class="pin green">1</span><div><strong>電池與電源</strong><br/>檢查電池電量 %、電壓及火牛充電狀態</div></div>
+          <div class="callout-item"><span class="pin green">2</span><div><strong>CPU 與散熱風扇</strong><br/>檢查處理器溫度、RAM 及開關風扇測試</div></div>
+          <div class="callout-item"><span class="pin green">3</span><div><strong>雙眼 RGB LED</strong><br/>自動順序閃過 6 種彩色燈光檢查雙眼</div></div>
+          <div class="callout-item"><span class="pin blue">4</span><div><strong>額頭鏡頭</strong><br/>拍攝實時 JPEG 畫面確認鏡頭正常</div></div>
+          <div class="callout-item"><span class="pin blue">5</span><div><strong>內置 USB 咪高峰</strong><br/>錄音並量度實時收音音量 (RMS)</div></div>
+          <div class="callout-item"><span class="pin blue">6</span><div><strong>喇叭與廣東話語音</strong><br/>檢查 HiFiBerry 輸出並播放語音測試</div></div>
+          <div class="callout-item"><span class="pin">7</span><div><strong>Wi-Fi 與網絡</strong><br/>確認路由器連線與互聯網暢通</div></div>
+          <div class="callout-item"><span class="pin">8</span><div><strong>觸控與感應器</strong><br/>檢查 POT 摸頭感應器及 XMOS 總線</div></div>
+          <div class="callout-item"><span class="pin">9</span><div><strong>上半身摩打</strong><br/>測試頭部與雙手微動及檢查關節溫度</div></div>
+        </div>
+      </div>
+
+      <div class="sec-bar">③ 電池與散熱溫控保護 (Battery &amp; Thermal Guard)</div>
+      <div class="card">
+        <p>背景健康監察會持續監測 CPU 及關節溫度：<strong>CPU ≥ 65°C 或關節 ≥ 52°C 時自動開啟散熱風扇</strong>；如果拔掉電源且電量跌至 <strong>15% 以下</strong>，小飛俠會主動用廣東話溫馨提醒你幫佢充電！</p>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 家居監控・AI 視覺・9 項自我檢查</span>
+      <span class="pno">P.6</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 7: RESTORED ORIGINAL KODANSHA SKILLS, GAMES, STORIES & FRIENDS   -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header green">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 6</span>
+        <div>
+          <h2 class="pg-h-title">原裝講談社特技・遊戲・故事・好朋友</h2>
+          <div class="pg-h-sub">Tabs 5 &amp; 6 — Restored Full Kodansha ATOM Experience in Cantonese</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">✨</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="sec-bar green">① 分頁 5：原裝講談社跳舞・歌曲・1980 動畫 (Classic Media)</div>
+      <div class="grid-3">
+        <div class="card warm">
+          <h4>💃 8 套原裝跳舞＋音樂</h4>
+          <p>完美同步講談社原裝 <code>.act</code> 舞步與音樂：阿童木進行曲、戀愛幸運曲奇、世界唯一的花、廣播體操等（雙腳鎖定）。</p>
+        </div>
+        <div class="card sky">
+          <h4>📺 6 部 1980 原裝動畫</h4>
+          <p>收錄第 1、2、27、46、52 集經典動畫及廣播體操教學片，可按 <strong>📺 Chest</strong> 播喺胸口，或 <strong>🌐 View</strong> 喺手機睇！</p>
+        </div>
+        <div class="card mint">
+          <h4>🎵 12 首原裝內置歌曲</h4>
+          <p>一按即播原裝經典音樂與兒歌（小星星、阿童木主題曲等），隨時當做床頭音樂盒。</p>
+        </div>
+      </div>
+
+      <div class="sec-bar">② 分頁 6A：原裝特技・4 大互動遊戲・繪本與 3 大經典落語</div>
+      <div class="grid-2">
+        <div class="card sky">
+          <h4>✨ 每日生活特技 (1-Click or Voice)</h4>
+          <ul>
+            <li><strong>🦸 阿童木甫士：</strong>擺出經典飛天英雄甫士加閃爍天藍眼！</li>
+            <li><strong>🌤️ 香港實時天氣：</strong>直連香港天文台報你所住地區氣溫與預報。</li>
+            <li><strong>📰 香港新聞頭條：</strong>自動朗讀香港電台 (RTHK) 或自訂 RSS 新聞。</li>
+            <li><strong>🔮 每日星座占卜：</strong>12 星座運勢＋<strong>眼燈自動變幸運色</strong>！</li>
+            <li><strong>🎂 估年齡遊戲：</strong>望住鏡頭，小飛俠用 AI 幽默估你幾歲氹你開心！</li>
+            <li><strong>🗺️ 附近景點／行樂／特賣：</strong>按你設定嘅香港地區推介好去處！</li>
+          </ul>
+        </div>
+
+        <div class="card warm">
+          <h4>🎮 互動遊戲天地 &amp; 📖 原裝落語／繪本</h4>
+          <ul>
+            <li><strong>❓ 廣東話猜謎語 (なぞなぞ)：</strong>內置多題地道謎語，支援「畀個貼士」同「開估」。</li>
+            <li><strong>🔗 詞語接龍 (しりとり)：</strong>自動記錄個人最高連勝紀錄！</li>
+            <li><strong>🚩 舉旗仔遊戲 (旗上げゲーム)：</strong>分簡單／標準／困難 3 級，小飛俠真係舉起左右手加紅白眼燈同你鬥反應！</li>
+            <li><strong>🧠 3 大問答遊戲 (クイズ)：</strong>香港地理、運動常識、阿童木粉絲問答。</li>
+            <li><strong>🎭 3 大原裝落語＋繪本：</strong>廣東話生動演繹<strong>《壽限無》</strong>、<strong>《時蕎麥麵》</strong>、<strong>《孤寒鬼嘅鐵鎚》</strong>及阿童木繪本！</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-bar purple">③ 分頁 6B：好朋友名冊 (ともだち)・傳口訊 (伝言)・生日歌</div>
+      <div class="grid-2">
+        <div class="card lilac">
+          <h4>👥 登記最多 12 位好朋友</h4>
+          <p>記錄家人同朋友嘅姓名、花名、生日日期 (<code>MM-DD</code>) 同喜好（例如「鍾意飲凍檸茶」），更可用小飛俠額頭鏡頭即場幫佢影頭像相！</p>
+          <p style="margin-top:4px;">❤️ <strong>親密度進度條</strong>會隨住互動愈升愈高；朋友生日當日朝早 09:00 仲會自動獻唱專屬生日歌！</p>
+        </div>
+        <div class="card rose">
+          <h4>💌 屋企人傳口訊 (Voice/Text Messages)</h4>
+          <p>出門前同小飛俠講 <strong>「幫我留口訊畀阿媽：今晚唔返嚟食飯！」</strong>；屋企人返到嚟只要問 <strong>「小飛俠，有冇我嘅口訊？」</strong>，小飛俠就會幫你傳話並標記為已讀！</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 原裝講談社特技・遊戲・故事・好朋友</span>
+      <span class="pno">P.7</span>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PAGE 8: ATOM SETTINGS, SCHEDULE & FRIENDLY Q&A TROUBLESHOOTING        -->
+  <!-- ===================================================================== -->
+  <section class="page">
+    <div class="pg-header">
+      <div class="pg-h-left">
+        <span class="pg-num-badge">STEP 7</span>
+        <div>
+          <h2 class="pg-h-title">個人化設定・定時習慣・常見問題 Q&amp;A</h2>
+          <div class="pg-h-sub">Tab 6C ATOM Settings, Daily Scheduler &amp; Friendly Troubleshooting</div>
+        </div>
+      </div>
+      <span style="font-size:24px;">⚙️</span>
+    </div>
+
+    <div class="pg-body">
+      <div class="sec-bar">① 分頁 6C：打造你嘅專屬小飛俠 (情報・やくそくごと)</div>
+      <div class="grid-2">
+        <div class="card sky">
+          <h4>🎛️ 性格・聲線・作息設定</h4>
+          <ul>
+            <li><strong>名稱與地區：</strong>設定機械人名字及香港居住地區（天氣與景點搜尋用）。</li>
+            <li><strong>音量與語速：</strong>滑桿控制喇叭音量 (10–100%) 及說話速度（慢／標準／快）。</li>
+            <li><strong>🔇 靜音模式：</strong>靜音時唔會主動打擾你；亦可設定<strong>活動時間</strong>與<strong>午睡時段</strong>。</li>
+            <li><strong>🎤 3 段自訂自我介紹：</strong>預先寫好畀客人聽嘅搞笑自我介紹！</li>
+            <li><strong>🔒 保密朋友資料：</strong>開啟後 AI 對話唔會洩露朋友個人資料。</li>
+          </ul>
+        </div>
+        <div class="card mint">
+          <h4>⏰ 定時習慣・個人行程・新電郵朗讀</h4>
+          <ul>
+            <li><strong>定期動作 (Periodic Habits)：</strong>設定每日指定時間自動講提醒（如「08:30 記得食藥！」）、自動報天氣、報新聞或做早操！</li>
+            <li><strong>📅 個人行程＋Google Calendar：</strong>除咗直接登記行程，更支援貼入 Google 行事曆私人 <code>.ics</code> 網址，活動前 15 分鐘主動語音提醒！</li>
+            <li><strong>✉️ 收件電郵朗讀：</strong>支援 IMAP4 SSL / POP3 SSL（應用程式密碼安全存於 <code>.env</code>），問一句即讀最新電郵標題！</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="sec-bar orange">② 常見問題排解 (Friendly Q&amp;A FAQ)</div>
+      <div class="grid-2">
+        <div class="qa-box">
+          <div class="qa-q">Q1. 叫「小飛俠」佢冇反應點算？</div>
+          <div class="qa-a"><b>A：</b>先確認胸口時鐘下方顯示 <code>👂 隨時叫「小飛俠」</code>（或喺 Tab 3 開啟 Always-On）。如果環境較嘈，可以將免提靈敏度由「標準」調去「高」。</div>
+        </div>
+        <div class="qa-box">
+          <div class="qa-q">Q2. 喺香港用 Google Gemini 出現地區錯誤？</div>
+          <div class="qa-a"><b>A：</b>喺 Tab 3 將 AI 引擎切換為 <strong>OpenRouter (免費 Muse Ember 1.1)</strong>、<strong>DeepSeek</strong> 或 <strong>Grok</strong>，全部喺香港都可直接流暢運作！</div>
+        </div>
+        <div class="qa-box">
+          <div class="qa-q">Q3. 胸口螢幕顏色變咗怪色點算？</div>
+          <div class="qa-a"><b>A：</b>系統開機已自動執行 <code>fix_lcd_idmoff.py</code> 強制全彩模式。如偶爾異常，重啟小飛俠即可立即恢復鮮艷 16-bit 全彩！</div>
+        </div>
+        <div class="qa-box">
+          <div class="qa-q">Q4. 開機頭幾秒見到時鐘係 1970 年？</div>
+          <div class="qa-a"><b>A：</b>小飛俠主機冇內置時鐘電池，連上 Wi-Fi 後約 10 秒會自動透過網絡校正為準確香港時間。</div>
+        </div>
+        <div class="qa-box">
+          <div class="qa-q">Q5. 以後想改設定或者升級，使唔使再拆記憶卡？</div>
+          <div class="qa-a"><b>A：</b><strong>完全唔使！</strong>全部日常設定都喺網頁工作台即時儲存；系統程式更新亦可以直接經 Wi-Fi 無線完成！</div>
+        </div>
+        <div class="qa-box">
+          <div class="qa-q">Q6. 唔記得工作台管理員密碼點算？</div>
+          <div class="qa-a"><b>A：</b>SSH 登入小飛俠刪除 <code>/opt/atom_studio/.env</code> 入面嘅 <code>STUDIO_PASSWORD_HASH</code> 一行再重啟服務，即可重設新密碼。</div>
+        </div>
+      </div>
+
+      <div class="card sky" style="text-align:center;padding:8px 12px;">
+        <p style="font-size:11.5px;">🚀 <strong>祝你同十萬馬力嘅小飛俠阿童木每日都玩得開心！</strong> · Have fun with your Cantonese AI ATOM Robot!</p>
+      </div>
+    </div>
+
+    <div class="pg-footer">
+      <span>小飛俠阿童木使用手冊 · 個人設定與常見問題 Q&amp;A</span>
+      <span class="pno">P.8</span>
+    </div>
+  </section>
+
+</body>
+</html>

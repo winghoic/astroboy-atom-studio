@@ -4,7 +4,7 @@
 
 Runs **100% standalone inside ATOM's Raspberry Pi 3** (Python 3.5.2, zero third-party pip dependencies required) — plus an offline PC simulator mode for safe testing on Windows/Mac/Linux.
 
-📖 **Full Bilingual User Manual (English + 香港廣東話):** See **[USER_MANUAL.md](./USER_MANUAL.md)**
+📖 **Illustrated Kodansha-Style PDF User Manual (English + 香港廣東話):** Download **[ATOM_User_Manual.pdf](./ATOM_User_Manual.pdf)** (or read Markdown version in **[USER_MANUAL.md](./USER_MANUAL.md)**)
 
 ---
 
