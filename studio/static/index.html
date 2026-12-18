@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATOM Studio — Astro Boy Task &amp; Action Teacher</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>ATOM Studio <span class="sub">阿童木任務工作台</span></h1>
+        <p class="subtitle">Upper-Body Action Teacher · Cantonese Gemini AI Server</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <span id="driverBadge" class="pill pill-info">SIMULATOR</span>
+      <span id="aiBadge" class="pill pill-warn">GEMINI: NO KEY</span>
+      <span id="wakeBadge" class="pill pill-info">WAKE: 「小飛俠」</span>
+
+      <label class="toggle-chip" title="Locks all 10 leg servos in safe seated pose">
+        <input type="checkbox" id="upperLockToggle" checked />
+        <span>Upper-Body Lock</span>
+      </label>
+
+      <div class="speed-chip">
+        <span>Speed <strong id="speedValue">50%</strong></span>
+        <input type="range" id="speedSlider" min="10" max="100" step="5" value="50" />
+      </div>
+
+      <a href="/chest" target="_blank" class="btn-small" style="text-decoration:none;" title="Open ATOM Chest Display (Clock + Live Terminal)">📺 Chest Screen</a>
+      <button id="changePwBtn" class="btn-small" title="Change ATOM Studio admin password">🔑 Password</button>
+      <button id="logoutBtn" class="btn-small" title="Lock ATOM Studio">Logout</button>
+      <button id="estopBtn" class="btn-estop">E-STOP</button>
+    </div>
+  </header>
+
+  <!-- ADMIN AUTH GATE OVERLAY -->
+  <div id="authOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="authTitle">🔒 ATOM Studio Admin Login</h2>
+      <p id="authSubtitle" class="muted">Enter the administrator password to control Astro Boy or edit tasks.</p>
+      <label class="full-label">
+        Admin Password
+        <input id="authPasswordInput" type="password" autocomplete="current-password" placeholder="Enter password (min 4 chars)..." />
+      </label>
+      <label id="authConfirmWrap" class="full-label hidden">
+        Confirm Password
+        <input id="authConfirmInput" type="password" autocomplete="new-password" placeholder="Re-enter password..." />
+      </label>
+      <p id="authError" class="auth-error"></p>
+      <button id="authSubmitBtn" class="btn-primary full-btn">Unlock ATOM Studio</button>
+    </div>
+  </div>
+
+  <!-- CHANGE PASSWORD MODAL -->
+  <div id="changePwModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3>🔑 Change Studio Admin Password</h3>
+        <button id="closePwModalBtn" class="btn-small">×</button>
+      </div>
+      <label class="full-label">
+        Current Password
+        <input id="curPwInput" type="password" autocomplete="current-password" />
+      </label>
+      <label class="full-label">
+        New Password (min 4 chars)
+        <input id="newPwInput" type="password" autocomplete="new-password" />
+      </label>
+      <label class="full-label">
+        Confirm New Password
+        <input id="newPwConfirmInput" type="password" autocomplete="new-password" />
+      </label>
+      <p id="pwModalError" class="auth-error"></p>
+      <button id="submitChangePwBtn" class="btn-primary full-btn">Update Password</button>
+    </div>
+  </div>
+
+  <main class="layout">
+    <!-- LEFT: LIVE UPPER-BODY SIMULATOR -->
+    <section class="stage-panel">
+      <div class="panel-head">
+        <h2>Live Upper-Body Stage</h2>
+        <span id="wsStatus" class="status-dot">Connecting...</span>
+      </div>
+
+      <div class="speech-bubble" id="speechBubble">
+        哈囉！我係阿童木！撳右邊「Task Studio」試下教我新任務啦！
+      </div>
+
+      <div class="avatar-wrap">
+        <svg id="atomSvg" viewBox="0 0 360 400" xmlns="http://www.w3.org/2000/svg" aria-label="Astro Boy upper body simulator">
+          <defs>
+            <radialGradient id="bgGlow" cx="50%" cy="44%" r="54%">
+              <stop offset="0%" stop-color="#1e293b" stop-opacity="0.7" />
+              <stop offset="100%" stop-color="#0b1120" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+
+          <rect x="0" y="0" width="360" height="400" fill="url(#bgGlow)" />
+
+          <!-- LOWER BODY (thighs + chunky red Astro Boy boots, locked in Seated Safe Mode) -->
+          <g id="lowerBodyGroup">
+            <!-- Thighs -->
+            <rect x="139" y="246" width="36" height="46" rx="4" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <rect x="145" y="254" width="24" height="24" rx="2" fill="none" stroke="#e29475" stroke-width="2" />
+            <rect x="185" y="246" width="36" height="46" rx="4" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <rect x="191" y="254" width="24" height="24" rx="2" fill="none" stroke="#e29475" stroke-width="2" />
+
+            <!-- Right Boot (viewer left) -->
+            <rect x="135" y="294" width="44" height="40" rx="5" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+            <rect x="129" y="284" width="52" height="19" rx="9" fill="#ef2323" stroke="#b91c1c" stroke-width="3" />
+            <path d="M107,366 C107,334 130,322 156,322 C173,322 180,334 180,366 Z" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" stroke-linejoin="round" />
+
+            <!-- Left Boot (viewer right) -->
+            <rect x="181" y="294" width="44" height="40" rx="5" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" />
+            <rect x="179" y="284" width="52" height="19" rx="9" fill="#ef2323" stroke="#b91c1c" stroke-width="3" />
+            <path d="M180,366 C180,334 187,322 204,322 C230,322 253,334 253,366 Z" fill="#e61c1c" stroke="#b91c1c" stroke-width="3" stroke-linejoin="round" />
+
+            <text id="legLockLabel" x="180" y="388" text-anchor="middle" fill="#4ade80" font-size="11" font-weight="700">
+              LEGS LOCKED (SEATED SAFE MODE)
+            </text>
+          </g>
+
+          <!-- RIGHT ARM (viewer left) — articulated shoulder & elbow with chunky Astro Boy mitten fist -->
+          <g id="rightUpperArm" transform="translate(131, 182)">
+            <!-- Shoulder cap -->
+            <rect x="-13" y="-12" width="26" height="44" rx="12" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <g id="rightForearm" transform="translate(0, 28)">
+              <!-- Forearm -->
+              <rect x="-12" y="-4" width="24" height="34" rx="10" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <!-- Chunky chibi fist/mitten -->
+              <path d="M-21,24 C-26,38 -20,62 -2,64 C13,65 24,54 24,39 C24,25 14,19 2,20 C-8,19 -17,19 -21,24 Z"
+                    fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <!-- Inner thumb curve -->
+              <path d="M10,36 C17,36 19,46 13,52" fill="none" stroke="#e29475" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- LEFT ARM (viewer right) — articulated shoulder & elbow with chunky Astro Boy mitten fist -->
+          <g id="leftUpperArm" transform="translate(229, 182)">
+            <rect x="-13" y="-12" width="26" height="44" rx="12" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <g id="leftForearm" transform="translate(0, 28)">
+              <rect x="-12" y="-4" width="24" height="34" rx="10" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <path d="M21,24 C26,38 20,62 2,64 C-13,65 -24,54 -24,39 C-24,25 -14,19 -2,20 C8,19 17,19 21,24 Z"
+                    fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+              <path d="M-10,36 C-17,36 -19,46 -13,52" fill="none" stroke="#e29475" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+          </g>
+
+          <!-- TORSO, CHEST PANEL, GREEN BELT & CHARCOAL SHORTS -->
+          <g id="torsoGroup">
+            <!-- Peach torso -->
+            <path d="M138,176 C138,166 146,162 158,162 L202,162 C214,162 222,166 222,176 L220,224 L140,224 Z"
+                  fill="#f7bda2" stroke="#e29475" stroke-width="3" stroke-linejoin="round" />
+            <!-- Subtle collar curve -->
+            <path d="M164,163 Q180,171 196,163" fill="none" stroke="#e29475" stroke-width="2.5" stroke-linecap="round" />
+
+            <!-- Chest touchscreen outline matching reference -->
+            <rect x="155" y="177" width="50" height="36" rx="6" fill="#f8c8b0" stroke="#e29475" stroke-width="2.8" />
+            <text id="chestIcon" x="180" y="198" text-anchor="middle" fill="#7c2d12" font-size="15">😊</text>
+            <text id="chestState" x="180" y="209" text-anchor="middle" fill="#9a3412" font-size="7" font-weight="700">NEUTRAL</text>
+
+            <!-- Charcoal shorts -->
+            <path d="M140,235 L220,235 L218,246 C214,264 198,270 180,270 C162,270 146,264 142,246 Z"
+                  fill="#404347" stroke="#2d3033" stroke-width="2.5" />
+
+            <!-- Classic ATOM green belt -->
+            <rect x="136" y="218" width="88" height="22" rx="4" fill="#109b4e" stroke="#0c783b" stroke-width="2.8" />
+          </g>
+
+          <!-- NECK & CHIBI ASTRO BOY HEAD -->
+          <rect x="167" y="150" width="26" height="16" rx="6" fill="#f7bda2" stroke="#e29475" stroke-width="2.5" />
+          <g id="headGroup" transform="translate(180, 108)">
+            <!-- Ears -->
+            <ellipse cx="-52" cy="18" rx="11" ry="13" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <path d="M-54,14 C-57,17 -56,23 -51,23" fill="none" stroke="#e29475" stroke-width="2.2" stroke-linecap="round" />
+            <ellipse cx="52" cy="18" rx="11" ry="13" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+            <path d="M54,14 C57,17 56,23 51,23" fill="none" stroke="#e29475" stroke-width="2.2" stroke-linecap="round" />
+
+            <!-- Iconic spiky charcoal hair (front tall left spike + rounded dome + right side spike) -->
+            <path d="M-50,20
+                     C-58,-18 -40,-56 -4,-82
+                     L0,-52
+                     C32,-52 54,-30 56,-2
+                     L90,-6
+                     L56,18
+                     C52,22 46,22 44,18
+                     L-44,18
+                     C-46,22 -49,22 -50,20 Z"
+                  fill="#404347" stroke="#313438" stroke-width="3" stroke-linejoin="round" />
+
+            <!-- Glossy white hair highlight + dot (top right, just like reference) -->
+            <path d="M34,-37 C42,-30 47,-22 49,-14" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="51" cy="-5" r="2.8" fill="#ffffff" />
+
+            <!-- Round chibi face -->
+            <ellipse cx="0" cy="14" rx="48" ry="43" fill="#f7bda2" stroke="#e29475" stroke-width="3" />
+
+            <!-- Widow's-peak V hairline -->
+            <path d="M-47,12 C-46,-14 -32,-29 -17,-34 L0,-14 L20,-33 C37,-27 46,-10 47,14
+                     C49,-20 34,-45 0,-46 C-34,-45 -49,-20 -47,12 Z"
+                  fill="#404347" />
+
+            <!-- Arched eyebrows -->
+            <path d="M-32,-12 C-27,-22 -14,-22 -9,-12" fill="none" stroke="#313438" stroke-width="3" stroke-linecap="round" />
+            <path d="M9,-12 C14,-22 27,-22 32,-12" fill="none" stroke="#313438" stroke-width="3" stroke-linecap="round" />
+
+            <!-- Big expressive Astro Boy eyes with eyelashes & live RGB eye light glow -->
+            <g id="eyesGroup">
+              <!-- Left eye (viewer left) -->
+              <ellipse id="eyeGlowL" cx="-21" cy="14" rx="13" ry="19" fill="none" stroke="#00e5ff" stroke-width="0" opacity="0.85" />
+              <ellipse cx="-21" cy="14" rx="11" ry="17" fill="#ffffff" stroke="#313438" stroke-width="2.5" />
+              <ellipse id="eyeIrisL" cx="-20" cy="11" rx="8.5" ry="13.5" fill="#404347" />
+              <ellipse cx="-16" cy="10" rx="3.4" ry="5.5" fill="#ffffff" />
+              <!-- Upper eyelashes -->
+              <path d="M-31,4 L-34,-1 M-27,0 L-29,-6 M-21,-2 L-21,-8 M-15,0 L-13,-6 M-11,4 L-8,-1"
+                    stroke="#313438" stroke-width="2.4" stroke-linecap="round" />
+
+              <!-- Right eye (viewer right) -->
+              <ellipse id="eyeGlowR" cx="21" cy="14" rx="13" ry="19" fill="none" stroke="#00e5ff" stroke-width="0" opacity="0.85" />
+              <ellipse cx="21" cy="14" rx="11" ry="17" fill="#ffffff" stroke="#313438" stroke-width="2.5" />
+              <ellipse id="eyeIrisR" cx="20" cy="11" rx="8.5" ry="13.5" fill="#404347" />
+              <ellipse cx="24" cy="10" rx="3.4" ry="5.5" fill="#ffffff" />
+              <!-- Upper eyelashes -->
+              <path d="M11,4 L8,-1 M15,0 L13,-6 M21,-2 L21,-8 M27,0 L29,-6 M31,4 L34,-1"
+                    stroke="#313438" stroke-width="2.4" stroke-linecap="round" />
+            </g>
+
+            <!-- Cute tiny pink smile mouth -->
+            <path id="mouthPath" d="M-6,36 Q0,43 6,36 Z" fill="#ec7b94" stroke="#db637f" stroke-width="1.8" stroke-linejoin="round" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="quick-actions">
+        <button class="btn-secondary" data-quick-seated="1">Seated Neutral</button>
+        <button class="btn-secondary" data-quick-motion="wave_hello">👋 Wave</button>
+        <button class="btn-secondary" data-quick-motion="dance_groove">💃 Dance</button>
+        <button class="btn-secondary" data-quick-motion="radio_taiso">🤸 早操</button>
+        <button class="btn-secondary" data-quick-motion="hero_pose">🦸 Hero</button>
+        <button class="btn-secondary" data-quick-motion="celebrate">🎉 Cheer</button>
+      </div>
+
+      <div class="eye-light-bar">
+        <div class="eye-light-top">
+          <span class="eye-light-title">💡 Eye Light &amp; Color (眼燈顏色)</span>
+          <label class="inline-check" style="font-size:12px;">
+            <input type="checkbox" id="eyeLightOnToggle" checked />
+            ON
+          </label>
+          <input type="color" id="eyeLightColorPicker" value="#00a6ff" title="Pick custom Eye LED RGB color" />
+          <select id="eyeLightModeSelect" style="padding:2px 6px;font-size:12px;">
+            <option value="solid">Solid (常亮)</option>
+            <option value="blink">Blink (閃爍)</option>
+            <option value="rainbow">Rainbow (彩虹)</option>
+          </select>
+        </div>
+        <div class="eye-swatches">
+          <button class="eye-dot" data-eye-preset="cyan"   style="background:#00e5ff;" title="Astro Cyan 天藍"></button>
+          <button class="eye-dot" data-eye-preset="red"    style="background:#ff2222;" title="Red 紅色"></button>
+          <button class="eye-dot" data-eye-preset="orange" style="background:#ff6b00;" title="Orange 橙色"></button>
+          <button class="eye-dot" data-eye-preset="yellow" style="background:#ffe600;" title="Yellow 黃色"></button>
+          <button class="eye-dot" data-eye-preset="green"  style="background:#00e640;" title="Green 綠色"></button>
+          <button class="eye-dot" data-eye-preset="blue"   style="background:#0044ff;" title="Blue 藍色"></button>
+          <button class="eye-dot" data-eye-preset="purple" style="background:#b400ff;" title="Purple 紫色"></button>
+          <button class="eye-dot" data-eye-preset="pink"   style="background:#ff3399;" title="Pink 粉紅"></button>
+          <button class="eye-dot" data-eye-preset="white"  style="background:#ffffff;" title="White 白色"></button>
+          <button class="eye-dot eye-dot-off" data-eye-preset="off" title="Off 熄燈">✕</button>
+        </div>
+      </div>
+
+      <div class="voice-bar">
+        <label class="voice-select-label">
+          <span>Voice Sound</span>
+          <select id="voiceStyleSelect">
+            <option value="boy_robot" selected>👦🤖 Little Boy Astro Robot (小男孩阿童木機械聲)</option>
+            <option value="boy_male_robot">👦⚙️ Boyish Male Robot (男童機械聲)</option>
+            <option value="boy_natural">👦 Little Boy Natural (小男孩廣東話)</option>
+            <option value="heavy_robot">👾 Heavy Sci-Fi Bot (重金屬機械聲)</option>
+          </select>
+        </label>
+        <button id="testVoiceBtn" class="btn-small">🔊 Test Robot Voice</button>
+      </div>
+
+      <div class="health-bar" id="healthBar">
+        <span class="health-pill" id="hlBat">🔋 --</span>
+        <span class="health-pill" id="hlCpu">🌡️ CPU --</span>
+        <span class="health-pill" id="hlServo">⚙️ Servo --</span>
+        <button id="hlFanBtn" class="btn-small" title="Toggle ATOM cooling fan">🌀 Fan: AUTO</button>
+        <button id="selfDiagBtn" class="btn-accent" style="padding:3px 9px;font-size:11px;" title="Run Kodansha ATOM 9-point Self-Diagnosis (自己診断)">🩺 自我檢查</button>
+      </div>
+
+      <div class="telemetry-grid" id="telemetryGrid"></div>
+    </section>
+
+    <!-- RIGHT: STUDIO WORKSPACE TABS -->
+    <section class="workspace-panel">
+      <nav class="tabs">
+        <button class="tab active" data-tab="tasks">1. Task Studio (任務教學)</button>
+        <button class="tab" data-tab="actions">2. Upper-Body Action Teacher (動作教學)</button>
+        <button class="tab" data-tab="ai">3. Cantonese AI (廣東話 AI 對話)</button>
+        <button class="tab" data-tab="surveillance">4. Home Surveillance (家居監控)</button>
+        <button class="tab" data-tab="media">5. Classic Dances &amp; Videos (原廠跳舞/動畫)</button>
+        <button class="tab" data-tab="skills">6. ATOM Skills &amp; Settings (原裝特技・朋友・設定)</button>
+      </nav>
+
+      <!-- TAB 1: TASK STUDIO -->
+      <div id="tab-tasks" class="tab-content active">
+        <div class="split-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Saved Cantonese Tasks</h3>
+              <button id="newTaskBtn" class="btn-small">+ New Task</button>
+            </div>
+            <div id="taskList" class="item-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 id="taskFormTitle">Teach New Task</h3>
+              <div class="btn-row">
+                <button id="saveTaskBtn" class="btn-primary">Save Task</button>
+                <button id="saveAndRunTaskBtn" class="btn-accent">Save &amp; Run</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                Task ID (slug)
+                <input id="taskId" type="text" placeholder="e.g. morning_stretch" />
+              </label>
+              <label>
+                Cantonese Name (廣東話名稱)
+                <input id="taskNameYue" type="text" placeholder="例如：早晨伸懶腰" />
+              </label>
+              <label>
+                English Name
+                <input id="taskName" type="text" placeholder="e.g. Morning Stretch" />
+              </label>
+              <label>
+                Cantonese Triggers (逗號分隔)
+                <input id="taskTriggers" type="text" placeholder="例如：早晨, 伸懶腰, 起身" />
+              </label>
+            </div>
+            <label class="full-label">
+              Description (helps Gemini know when to run this task)
+              <input id="taskDesc" type="text" placeholder="What should ATOM do in this task?" />
+            </label>
+
+            <div class="steps-header">
+              <h4>Task Steps</h4>
+              <div class="btn-row">
+                <button class="btn-small" data-add-step="speak">+ Speak 廣東話</button>
+                <button class="btn-small" data-add-step="motion">+ Play Action</button>
+                <button class="btn-small" data-add-step="eye_light">+ 💡 Eye Light</button>
+                <button class="btn-small" data-add-step="display">+ Expression</button>
+                <button class="btn-small" data-add-step="wait">+ Wait</button>
+              </div>
+            </div>
+            <div id="taskStepsList" class="steps-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: UPPER-BODY ACTION TEACHER -->
+      <div id="tab-actions" class="tab-content">
+        <div class="split-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Upper-Body Joint Sliders (8 Active)</h3>
+              <button id="captureKeyframeBtn" class="btn-accent">+ Capture Keyframe</button>
+            </div>
+            <div id="upperSliders" class="sliders-container"></div>
+
+            <details class="locked-details">
+              <summary>Lower-Body Joints (10 Locked in Seated Mode)</summary>
+              <div id="lowerSliders" class="sliders-container"></div>
+            </details>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Action Timeline &amp; Library</h3>
+              <div class="btn-row">
+                <button id="newMotionBtn" class="btn-small">+ New</button>
+                <button id="saveMotionBtn" class="btn-primary">Save Action</button>
+                <button id="savePlayMotionBtn" class="btn-accent">Save &amp; Play</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                Action ID (slug)
+                <input id="motionId" type="text" placeholder="e.g. salute" />
+              </label>
+              <label>
+                Cantonese Name (廣東話名稱)
+                <input id="motionNameYue" type="text" placeholder="例如：敬禮" />
+              </label>
+              <label>
+                English Name
+                <input id="motionName" type="text" placeholder="e.g. Salute" />
+              </label>
+              <label>
+                Description
+                <input id="motionDesc" type="text" placeholder="Raises right hand in salute" />
+              </label>
+            </div>
+
+            <div class="motion-eye-row">
+              <label class="inline-check">
+                <input type="checkbox" id="motionEyeOnCheck" checked />
+                💡 Action Eye Light (動作眼燈)
+              </label>
+              <input type="color" id="motionEyeColor" value="#00e5ff" title="Default eye light color for this body action" />
+              <select id="motionEyeMode" style="padding:3px 6px;font-size:12px;">
+                <option value="solid">Solid (常亮)</option>
+                <option value="blink">Blink (閃爍)</option>
+                <option value="rainbow">Rainbow (彩虹)</option>
+              </select>
+            </div>
+
+            <h4 class="subhead">Keyframes (pose + eye light captured on + Capture Keyframe)</h4>
+            <div id="keyframeList" class="steps-list"></div>
+
+            <h4 class="subhead">Saved Upper-Body Actions</h4>
+            <div id="motionList" class="item-list compact"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CANTONESE AI (OPENROUTER / DEEPSEEK / GROK / GEMINI) -->
+      <div id="tab-ai" class="tab-content">
+        <div class="card ai-config-card">
+          <div class="card-head">
+            <h3>AI Server Configuration — OpenRouter / DeepSeek / Grok / Gemini</h3>
+            <button id="aiResetBtn" class="btn-small">Clear Chat</button>
+          </div>
+          <div class="ai-config-row">
+            <select id="aiProviderSelect" title="Choose AI Provider">
+              <option value="openrouter">🌐 OpenRouter — Muse Ember 1.1 (Free · Works in HK)</option>
+              <option value="deepseek">🐋 DeepSeek API (Works in HK)</option>
+              <option value="grok">⚡ xAI Grok API (Works in HK)</option>
+              <option value="gemini">✨ Google Gemini API</option>
+            </select>
+            <input id="geminiKeyInput" type="password" placeholder="Paste OPENROUTER_API_KEY (from openrouter.ai/keys)" />
+            <input id="geminiModelInput" type="text" list="aiModelSuggestions" value="meta/muse-ember-1.1:free" placeholder="meta/muse-ember-1.1:free" />
+            <datalist id="aiModelSuggestions">
+              <option value="meta/muse-ember-1.1:free"></option>
+              <option value="meta/muse-ember"></option>
+              <option value="openrouter/free"></option>
+              <option value="nvidia/nemotron-3.5-super-vl:free"></option>
+              <option value="nvidia/nemotron-3.5-lightning:free"></option>
+              <option value="google/gemini-2.5-flash"></option>
+              <option value="deepseek/deepseek-chat"></option>
+              <option value="x-ai/grok-4-fast"></option>
+              <option value="openai/gpt-4o-mini"></option>
+              <option value="deepseek-chat"></option>
+              <option value="deepseek-reasoner"></option>
+              <option value="grok-4-latest"></option>
+              <option value="grok-4.7"></option>
+              <option value="grok-3-mini"></option>
+              <option value="gemini-3.5-flash-lite"></option>
+            </datalist>
+            <label class="inline-check">
+              <input type="checkbox" id="persistKeyCheck" checked />
+              Save to .env
+            </label>
+            <button id="saveAiConfigBtn" class="btn-primary">Connect AI</button>
+          </div>
+          <small id="aiKeyStatusHint" class="muted" style="display:block;margin-top:6px;"></small>
+        </div>
+
+        <div class="card ai-chat-card">
+          <div id="chatLog" class="chat-log"></div>
+
+          <div class="quick-prompts">
+            <button class="chip" data-prompt="小飛俠">🔔 叫醒「小飛俠」</button>
+            <button class="chip" data-prompt="小飛俠，自我檢查">🩺 自我檢查</button>
+            <button class="chip" data-prompt="小飛俠，你見到啲乜呀？">👁️ 你見到啲乜？</button>
+            <button class="chip" data-prompt="小飛俠，而家幾點呀？">🕒 而家幾點？</button>
+            <button class="chip" data-prompt="小飛俠，跳隻舞畀我睇！">💃 跳隻舞</button>
+            <button class="chip" data-prompt="小飛俠，同我一齊做早操！">🤸 做早操</button>
+            <button class="chip" data-prompt="小飛俠，唱首歌嚟聽下！">🎵 唱歌</button>
+            <button class="chip" data-prompt="小飛俠，自我介紹下啦！">🦸 自我介紹</button>
+            <button class="chip" data-prompt="小飛俠，講個香港笑話畀我聽！">😂 講笑話</button>
+            <button class="chip" data-prompt="小飛俠，返去休息">😴 待機時鐘</button>
+          </div>
+
+          <div class="chat-input-bar">
+            <button id="wakeListenBtn" class="btn-accent" title="Always listen in Cantonese for 「小飛俠」">
+              👂 Always Listen:「小飛俠」
+            </button>
+            <button id="robotMicBtn" class="btn-mic" title="Listen using ATOM's own built-in USB microphone (4s) — works over LAN HTTP!">
+              🤖 ATOM Mic (4s)
+            </button>
+            <button id="geminiMicBtn" class="btn-mic" title="Record Cantonese audio and send directly to Gemini">
+              🎙️ Record 廣東話 (Gemini)
+            </button>
+            <button id="browserSttBtn" class="btn-secondary" title="One-shot browser Cantonese dictation (zh-HK)">
+              🗣️ Dictate (zh-HK)
+            </button>
+            <input id="chatInput" type="text" placeholder="叫「小飛俠」再講指令（例如：小飛俠，揮下手打招呼！）..." />
+            <button id="sendChatBtn" class="btn-primary">Send</button>
+          </div>
+          <div class="voice-options">
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+              <label class="inline-check">
+                <input type="checkbox" id="autoSpeakToggle" checked />
+                Auto-speak Cantonese (廣東話自動朗讀)
+              </label>
+              <label class="inline-check" title="Require 「小飛俠」 before executing hands-free voice commands">
+                <input type="checkbox" id="requireWakeToggle" checked />
+                Require「小飛俠」wake word (免提必須叫「小飛俠」)
+              </label>
+              <label class="inline-check" title="ATOM built-in mic sensitivity for hands-free 「小飛俠」 wake word">
+                Sensitivity:
+                <select id="hfSensitivitySelect" style="margin-left:4px;padding:2px 6px;font-size:12px;">
+                  <option value="high">高 (High · 遠距離)</option>
+                  <option value="normal" selected>標準 (Normal)</option>
+                  <option value="low">低 (Low · 嘈雜環境)</option>
+                </select>
+              </label>
+            </div>
+            <span id="micStatus" class="muted">Ready</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: HOME SURVEILLANCE & CHEST SCREEN -->
+      <div id="tab-surveillance" class="tab-content">
+        <div class="split-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>📷 ATOM Head Camera (Live Feed)</h3>
+              <div class="btn-row">
+                <label class="inline-check">
+                  <input type="checkbox" id="survArmedToggle" />
+                  Arm Surveillance
+                </label>
+                <label class="inline-check">
+                  <input type="checkbox" id="survPrivacyToggle" />
+                  Privacy Shutter
+                </label>
+              </div>
+            </div>
+
+            <div class="cam-frame-wrap">
+              <img id="camStreamImg" alt="ATOM Head Camera Feed" />
+            </div>
+
+            <div class="btn-row" style="margin-top:10px;flex-wrap:wrap;">
+              <button id="camSnapBtn" class="btn-primary">📸 Snapshot</button>
+              <button id="camAnalyzeBtn" class="btn-accent">👁️ AI 廣東話監控匯報</button>
+              <button id="camSimMotionBtn" class="btn-secondary">🚨 Test Motion Alert</button>
+            </div>
+            <div class="vision-ask-row">
+              <input id="visionQuestionInput" type="text" placeholder="問小飛俠見到咩（例如：我手上拎住乜？間房有冇人？）" />
+              <button id="visionAskBtn" class="btn-accent">👁️ 問 AI Vision</button>
+            </div>
+
+            <div class="patrol-box">
+              <div class="card-head" style="margin-bottom:8px;">
+                <h4 style="margin:0;font-size:13px;">Pan-Tilt Room Corner Control (Head IDs 2–3)</h4>
+                <button id="camPatrolBtn" class="btn-small">🔄 4-Corner Auto-Patrol</button>
+              </div>
+
+              <div class="dpad-grid">
+                <button class="btn-secondary" data-head-pan="-55" data-head-tilt="22">↖ Top-Left</button>
+                <button class="btn-secondary" data-head-pan="0"   data-head-tilt="28">⬆ Up</button>
+                <button class="btn-secondary" data-head-pan="55"  data-head-tilt="22">↗ Top-Right</button>
+                <button class="btn-secondary" data-head-pan="-60" data-head-tilt="0">⬅ Far Left</button>
+                <button class="btn-accent"    data-head-pan="0"   data-head-tilt="0">🎯 Center</button>
+                <button class="btn-secondary" data-head-pan="60"  data-head-tilt="0">➡ Far Right</button>
+                <button class="btn-secondary" data-head-pan="-55" data-head-tilt="-22">↙ Bot-Left</button>
+                <button class="btn-secondary" data-head-pan="0"   data-head-tilt="-26">⬇ Down</button>
+                <button class="btn-secondary" data-head-pan="55"  data-head-tilt="-22">↘ Bot-Right</button>
+              </div>
+
+              <div class="form-grid" style="margin-top:10px;">
+                <label>
+                  <span>Pan Left / Right: <strong id="camYawVal">0°</strong></span>
+                  <input id="camYawSlider" type="range" min="-60" max="60" step="1" value="0" />
+                </label>
+                <label>
+                  <span>Tilt Down / Up: <strong id="camPitchVal">0°</strong></span>
+                  <input id="camPitchSlider" type="range" min="-30" max="35" step="1" value="0" />
+                </label>
+              </div>
+              <small class="muted">Tip: Click directly on the camera feed to aim ATOM's head toward that corner, or say 「小飛俠，望下左邊角落」!</small>
+            </div>
+
+            <div class="form-grid" style="margin-top:10px;">
+              <label>
+                Camera Source
+                <select id="camSourceSelect">
+                  <option value="mock">Simulator Head Camera (pans with head)</option>
+                  <option value="v4l2">Local V4L2 / Webcam (/dev/video0)</option>
+                  <option value="remote_http">Remote ATOM Pi Snapshot URL</option>
+                </select>
+              </label>
+              <label>
+                Remote Snapshot URL (when on ATOM Pi)
+                <input id="camRemoteUrl" type="text" placeholder="http://atom.local:8081/frame.jpg" />
+              </label>
+            </div>
+            <button id="saveCamSourceBtn" class="btn-small">Apply Camera Source</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>📺 Chest Display Preview (Idle Clock / Live Terminal)</h3>
+              <a href="/chest" target="_blank" class="btn-accent" style="text-decoration:none;">Open Fullscreen</a>
+            </div>
+            <iframe id="chestPreviewFrame" src="/chest" class="chest-preview-iframe" title="ATOM Chest Screen Preview"></iframe>
+
+            <div class="card-head" style="margin-top:14px;">
+              <h3>🚨 Motion Alerts (Telegram &amp; Email)</h3>
+              <span id="motionStatusBadge" class="muted" style="font-size:12px;">Standby</span>
+            </div>
+            <div class="alert-cfg-box">
+              <div class="form-grid">
+                <label>
+                  Motion Sensitivity (動態偵測靈敏度)
+                  <select id="motionSensSelect">
+                    <option value="high">高 (High · 輕微移動即觸發)</option>
+                    <option value="normal" selected>標準 (Normal)</option>
+                    <option value="low">低 (Low · 明顯移動)</option>
+                  </select>
+                </label>
+                <label>
+                  Alert Cooldown (冷卻秒數)
+                  <input id="motionCooldownInput" type="number" min="5" max="600" value="30" />
+                </label>
+                <label>
+                  AI Vision Model (視覺模型)
+                  <input id="visionModelInput" type="text" value="nvidia/nemotron-3.5-super-vl:free" placeholder="nvidia/nemotron-3.5-super-vl:free" />
+                </label>
+                <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;">
+                  <label class="inline-check">
+                    <input type="checkbox" id="alertAiDescribeToggle" checked />
+                    AI 廣東話自動描述畫面
+                  </label>
+                  <label class="inline-check">
+                    <input type="checkbox" id="alertSilentToggle" />
+                    靜音防盜模式 (Silent Guard)
+                  </label>
+                </div>
+              </div>
+
+              <details class="locked-details" style="margin-top:8px;" open>
+                <summary>📱 Telegram Bot Photo Alerts <span id="tgCfgBadge" class="muted"></span></summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <label>
+                    Telegram Bot Token (from @BotFather)
+                    <input id="tgBotTokenInput" type="password" placeholder="123456789:AAH..." />
+                  </label>
+                  <label>
+                    Telegram Chat ID (from @userinfobot)
+                    <input id="tgChatIdInput" type="text" placeholder="e.g. 987654321" />
+                  </label>
+                </div>
+              </details>
+
+              <details class="locked-details" style="margin-top:8px;">
+                <summary>📧 Email (SMTP) Photo Alerts <span id="emailCfgBadge" class="muted"></span></summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <label>
+                    SMTP Server
+                    <input id="emailSmtpInput" type="text" placeholder="smtp.gmail.com" />
+                  </label>
+                  <label>
+                    SMTP Port (587 TLS / 465 SSL)
+                    <input id="emailPortInput" type="number" value="587" />
+                  </label>
+                  <label>
+                    Sender Email
+                    <input id="emailUserInput" type="text" placeholder="you@gmail.com" />
+                  </label>
+                  <label>
+                    App Password
+                    <input id="emailPassInput" type="password" placeholder="16-char Gmail App Password" />
+                  </label>
+                  <label class="full-label">
+                    Recipient Email(s) (逗號分隔)
+                    <input id="emailToInput" type="text" placeholder="you@gmail.com" />
+                  </label>
+                </div>
+              </details>
+
+              <div class="btn-row" style="margin-top:10px;">
+                <button id="saveAlertsBtn" class="btn-primary">💾 Save Alert Config</button>
+                <button id="testAlertsBtn" class="btn-accent">📨 Send Test Photo Alert</button>
+              </div>
+              <small id="alertLastResultHint" class="muted" style="display:block;margin-top:6px;"></small>
+            </div>
+
+            <div class="card-head" style="margin-top:14px;">
+              <h3>🗂️ Surveillance Events &amp; Snapshots</h3>
+              <button id="refreshEventsBtn" class="btn-small">Refresh</button>
+            </div>
+            <div id="survEventsList" class="item-list compact"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ORIGINAL FACTORY DANCES, MUSIC & 1980 ASTRO BOY VIDEOS -->
+      <div id="tab-media" class="tab-content">
+        <div class="card" style="margin-bottom:12px;">
+          <div class="card-head" style="margin-bottom:0;">
+            <div>
+              <h3 style="margin:0;">🎬 Original Kodansha ATOM Classic Dances, Songs &amp; 1980s Anime</h3>
+              <small id="mediaNowPlaying" class="muted">Idle — pick any original factory dance, song, or 1980s Astro Boy video below!</small>
+            </div>
+            <div class="btn-row">
+              <button id="mediaRefreshBtn" class="btn-small">↻ Refresh</button>
+              <button id="mediaStopBtn" class="btn-danger">⏹ Stop Playback</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>💃 Original Factory Dances (原廠跳舞 + 音樂)</h3>
+            </div>
+            <small class="muted" style="display:block;margin-bottom:8px;">Plays original Kodansha `.act` upper-body choreography synced with original music (legs remain safely locked!).</small>
+            <div id="factoryDanceList" class="item-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>📺 Original 1980s Astro Boy Videos (原廠胸前動畫)</h3>
+            </div>
+            <div id="browserVideoWrap" class="hidden" style="margin-bottom:10px;">
+              <video id="browserVideoPlayer" controls style="width:100%;border-radius:8px;background:#000;"></video>
+              <button id="closeVideoPreviewBtn" class="btn-small" style="margin-top:4px;">× Close Browser Preview</button>
+            </div>
+            <div id="factoryVideoList" class="item-list compact"></div>
+
+            <div class="card-head" style="margin-top:14px;">
+              <h3>🎵 Original Built-In Songs (原廠歌曲)</h3>
+            </div>
+            <div id="factorySongList" class="item-list compact"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: RESTORED KODANSHA ATOM SKILLS, FRIENDS, GAMES, STORIES & SETTINGS -->
+      <div id="tab-skills" class="tab-content">
+        <div class="subtab-bar">
+          <button class="subtab active" data-subtab="sk-play">✨ 特技・遊戲・故事 (Skills &amp; Games)</button>
+          <button class="subtab" data-subtab="sk-friends">👥 ともだち・伝言 (Friends &amp; Messages)</button>
+          <button class="subtab" data-subtab="sk-settings">⚙️ 情報・やくそくごと (ATOM Settings)</button>
+        </div>
+
+        <!-- SUBTAB A: CLASSIC SKILLS, GAMES, STORIES & LOCAL SEARCH -->
+        <div id="sk-play" class="subtab-pane active">
+          <div class="split-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>✨ Original ATOM Classic Skills (原裝特技)</h3>
+                <button id="skStopAllBtn" class="btn-danger btn-small">⏹ 停止</button>
+              </div>
+              <div class="skill-btn-grid">
+                <button class="btn-secondary" data-skill="atom_pose">🦸 阿童木甫士</button>
+                <button class="btn-secondary" data-skill="weather">🌤️ 香港實時天氣</button>
+                <button class="btn-secondary" data-skill="news">📰 香港 RSS 新聞</button>
+                <button class="btn-secondary" data-skill="photo">📸 倒數影相</button>
+                <button class="btn-secondary" data-skill="photo_send">📨 影相+傳送</button>
+                <button class="btn-secondary" data-skill="age_guess">🎂 估年齡遊戲</button>
+                <button class="btn-secondary" data-skill="schedule_read">📅 今日行程</button>
+                <button class="btn-secondary" data-skill="email">✉️ 讀最新電郵</button>
+                <button class="btn-secondary" data-skill="intro">🎤 自我介紹</button>
+              </div>
+
+              <div class="skill-inline-row" style="margin-top:10px;">
+                <select id="skZodiacSelect" style="flex:1;">
+                  <option value="aries">♈ 白羊座</option>
+                  <option value="taurus">♉ 金牛座</option>
+                  <option value="gemini">♊ 雙子座</option>
+                  <option value="cancer">♋ 巨蟹座</option>
+                  <option value="leo">♌ 獅子座</option>
+                  <option value="virgo">♍ 處女座</option>
+                  <option value="libra">♎ 天秤座</option>
+                  <option value="scorpio">♏ 天蠍座</option>
+                  <option value="sagittarius">♐ 人馬座</option>
+                  <option value="capricorn">♑ 山羊座</option>
+                  <option value="aquarius">♒ 水瓶座</option>
+                  <option value="pisces">♓ 雙魚座</option>
+                </select>
+                <button id="skHoroscopeBtn" class="btn-accent">🔮 今日占卜 (+幸運色眼燈)</button>
+              </div>
+
+              <div class="card-head" style="margin-top:14px;">
+                <h3>📖 Storybooks &amp; Classic Rakugo (繪本・原裝落語)</h3>
+              </div>
+              <div class="skill-btn-grid">
+                <button class="btn-secondary" data-story="rakugo_jugemu">🎭 落語《壽限無》</button>
+                <button class="btn-secondary" data-story="rakugo_tokisoba">🍜 落語《時蕎麥麵》</button>
+                <button class="btn-secondary" data-story="rakugo_kanazuchi">🔨 落語《孤寒鬼鐵鎚》</button>
+                <button class="btn-secondary" data-story="book_astro_birth">📘 繪本《阿童木誕生》</button>
+                <button class="btn-secondary" data-story="book_tortoise_hare">📗 繪本《龜兔賽跑》</button>
+              </div>
+
+              <div class="card-head" style="margin-top:14px;">
+                <h3>🗺️ Spot / Outing / Deals Search (景點・行樂・特賣)</h3>
+              </div>
+              <div class="skill-inline-row">
+                <select id="skSpotKindSelect">
+                  <option value="附近美食好去處">🍜 美食景點</option>
+                  <option value="週末行樂郊遊好去處">⛰️ 行樂資訊</option>
+                  <option value="超市購物著數特賣">🏷️ 特賣優惠</option>
+                </select>
+                <input id="skSpotQueryInput" type="text" placeholder="例如：飲茶、親子公園、拉麵..." style="flex:1;" />
+                <button id="skSpotSearchBtn" class="btn-primary">🔍 搜尋</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>🎮 Interactive Games Arena (互動遊戲天地)</h3>
+                <span id="skGameRecords" class="muted" style="font-size:12px;">接龍最高: 0 · 問答最高: 0</span>
+              </div>
+              <div class="skill-btn-grid">
+                <button class="btn-primary" data-skill="riddle">❓ 猜謎語 (なぞなぞ)</button>
+                <button class="btn-primary" data-skill="word_chain">🔗 詞語接龍 (しりとり)</button>
+                <button class="btn-accent" data-quiz="hk_geo">🌏 香港地理問答</button>
+                <button class="btn-accent" data-quiz="sports">⚽ 運動常識問答</button>
+                <button class="btn-accent" data-quiz="astro">🤖 阿童木問答</button>
+              </div>
+
+              <div class="card-head" style="margin-top:12px;">
+                <h4>🚩 Physical Arm Flag-Raising Game (旗上げゲーム)</h4>
+              </div>
+              <div class="btn-row">
+                <button class="btn-secondary" data-flag="easy">🟢 簡單 (Easy)</button>
+                <button class="btn-secondary" data-flag="normal">🟡 標準 (Normal)</button>
+                <button class="btn-secondary" data-flag="hard">🔴 困難 (Hard)</button>
+              </div>
+
+              <div class="skill-output-box" id="skOutputBox">
+                撳上面任何原裝特技、遊戲或者講故事，亦可以直接叫「小飛俠報天氣 / 講新聞 / 玩猜謎語 / 玩舉旗仔 / 講壽限無」！
+              </div>
+
+              <div class="skill-inline-row" style="margin-top:8px;">
+                <input id="skGameAnsInput" type="text" placeholder="輸入遊戲答案 / 接龍詞語..." style="flex:1;" />
+                <button id="skGameAnsBtn" class="btn-primary">回答</button>
+              </div>
+              <div class="btn-row" style="margin-top:6px;">
+                <button class="btn-small" data-quick-ans="A">揀 A</button>
+                <button class="btn-small" data-quick-ans="B">揀 B</button>
+                <button class="btn-small" data-quick-ans="C">揀 C</button>
+                <button class="btn-small" data-quick-ans="貼士">💡 貼士</button>
+                <button class="btn-small" data-quick-ans="開估">👁️ 開估</button>
+                <button class="btn-danger btn-small" id="skGameStopBtn">⏹ 結束遊戲</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB B: FRIENDS, INTIMACY, MESSAGES & BIRTHDAY -->
+        <div id="sk-friends" class="subtab-pane">
+          <div class="split-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>👥 Friends Directory (ともだち · 最多 12 位)</h3>
+                <button id="skRefreshBtn" class="btn-small">↻ Refresh</button>
+              </div>
+              <div id="skFriendsList" class="item-list compact"></div>
+
+              <div class="card-head" style="margin-top:12px;">
+                <h4>➕ Add / Edit Friend (登記新朋友)</h4>
+              </div>
+              <div class="form-grid">
+                <label>姓名 Name <input id="skFriendName" type="text" placeholder="例如：陳大文" /></label>
+                <label>花名 Nickname <input id="skFriendNick" type="text" placeholder="例如：文仔" /></label>
+                <label>生日 Birthday (MM-DD) <input id="skFriendBday" type="text" placeholder="例如：04-07" /></label>
+                <label>性別 Gender
+                  <select id="skFriendGender">
+                    <option value="">不限</option>
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </label>
+                <label class="full-label">喜好與備忘 (ボクの知ってること)
+                  <input id="skFriendLikes" type="text" placeholder="例如：鍾意飲奶茶、行山、睇阿童木" />
+                </label>
+              </div>
+              <div class="btn-row" style="margin-top:8px;">
+                <label class="inline-check"><input type="checkbox" id="skFriendSnapCheck" /> 順便用額頭鏡頭影頭像相</label>
+                <button id="skSaveFriendBtn" class="btn-primary">💾 Save Friend</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>💌 Voice/Text Messages (伝言を預かる・伝える)</h3>
+                <button id="skReadMsgsBtn" class="btn-accent btn-small">🔊 讀出未讀口訊</button>
+              </div>
+              <div class="form-grid">
+                <label>留畀邊個 (To) <input id="skMsgTo" type="text" placeholder="名字或「大家」" /></label>
+                <label>留言人 (From) <input id="skMsgFrom" type="text" placeholder="你的名字" /></label>
+                <label class="full-label">口訊內容 (Message)
+                  <input id="skMsgText" type="text" placeholder="例如：今晚 7 點返嚟食飯呀！" />
+                </label>
+              </div>
+              <button id="skLeaveMsgBtn" class="btn-primary" style="margin-top:8px;">📨 幫我留口訊</button>
+              <div id="skMessagesList" class="item-list compact" style="margin-top:10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB C: ATOM INFO, RULES, SCHEDULE, RSS, EMAIL & CALIBRATION -->
+        <div id="sk-settings" class="subtab-pane">
+          <div class="split-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>ℹ️ ATOM Info &amp; Rules (情報・やくそくごと)</h3>
+                <span id="skInfoSummary" class="muted" style="font-size:12px;">Loading...</span>
+              </div>
+              <div class="form-grid">
+                <label>機械人名稱 ATOM Name <input id="skAtomName" type="text" value="小飛俠" /></label>
+                <label>城市 City <input id="skHomeCity" type="text" value="香港" /></label>
+                <label>地區 District (天氣/景點用) <input id="skHomeDistrict" type="text" value="九龍" /></label>
+                <label>喇叭音量 Volume: <strong id="skVolVal">82%</strong>
+                  <input id="skVolumeSlider" type="range" min="10" max="100" step="2" value="82" />
+                </label>
+                <label>說話速度 Speech Speed
+                  <select id="skSpeechSpeed">
+                    <option value="slow">慢速 (ゆっくり)</option>
+                    <option value="normal" selected>標準 (普通)</option>
+                    <option value="fast">快速 (早口)</option>
+                  </select>
+                </label>
+                <label>主動傾計積極度 Talkativeness
+                  <select id="skTalkativeness">
+                    <option value="high">積極主動 (High)</option>
+                    <option value="normal" selected>適中 (Normal)</option>
+                    <option value="low">安靜被動 (Low)</option>
+                  </select>
+                </label>
+                <label>活動時間 (稼働時間) 開始 <input id="skActiveStart" type="time" value="08:00" /></label>
+                <label>活動時間 結束 <input id="skActiveEnd" type="time" value="22:30" /></label>
+                <label>午睡開始 (お昼寝) <input id="skNapStart" type="time" value="13:30" /></label>
+                <label>午睡結束 <input id="skNapEnd" type="time" value="14:30" /></label>
+                <label>摸頭感應 (POT センサー)
+                  <select id="skHeadTouchMode">
+                    <option value="pet">摸頭撒嬌回應</option>
+                    <option value="cancel">取消目前動作/媒體</option>
+                    <option value="silent">切換靜音模式</option>
+                  </select>
+                </label>
+                <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;">
+                  <label class="inline-check"><input type="checkbox" id="skSilentMode" /> 🔇 靜音模式 (Silent Mode)</label>
+                  <label class="inline-check"><input type="checkbox" id="skNapEnabled" /> 😴 啟用午睡時段</label>
+                  <label class="inline-check"><input type="checkbox" id="skHideFriends" /> 🔒 保密朋友資料</label>
+                </div>
+              </div>
+
+              <details class="locked-details" style="margin-top:10px;">
+                <summary>🎤 Custom Self-Introductions (自訂自我介紹 · 最多 3 段)</summary>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                  <input id="skIntro0" type="text" placeholder="自我介紹 #1" />
+                  <input id="skIntro1" type="text" placeholder="自我介紹 #2 (選填)" />
+                  <input id="skIntro2" type="text" placeholder="自我介紹 #3 (選填)" />
+                </div>
+              </details>
+
+              <details class="locked-details" style="margin-top:8px;">
+                <summary>📰 News RSS Feeds &amp; Google Calendar iCal (.ics)</summary>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                  <label class="full-label">Google Calendar / iCal (.ics) 私人網址 (選填)
+                    <input id="skIcalUrl" type="text" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+                  </label>
+                  <label class="full-label">新聞 RSS 網址 (每行一條：名稱|網址)
+                    <textarea id="skRssFeedsText" rows="3" placeholder="RTHK 本地|https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml"></textarea>
+                  </label>
+                </div>
+              </details>
+
+              <button id="skSaveSettingsBtn" class="btn-primary" style="margin-top:10px;">💾 Save ATOM Settings</button>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>⏰ Periodic Habits &amp; Personal Schedule (定期動作・行程)</h3>
+              </div>
+              <div class="form-grid">
+                <label>時間 Time <input id="skHabitTime" type="time" value="08:30" /></label>
+                <label>動作 Action
+                  <select id="skHabitAction">
+                    <option value="speak">廣東話提醒語音</option>
+                    <option value="weather">自動報香港天氣</option>
+                    <option value="news">自動報香港新聞</option>
+                    <option value="radio_taiso">做原裝廣播體操</option>
+                    <option value="atom_pose">擺阿童木甫士</option>
+                  </select>
+                </label>
+                <label class="full-label">提醒文字 / 標籤
+                  <input id="skHabitText" type="text" placeholder="例如：記得食藥同飲水呀！" />
+                </label>
+              </div>
+              <button id="skAddHabitBtn" class="btn-small" style="margin-top:6px;">+ 新增定時習慣</button>
+              <div id="skHabitsList" class="item-list compact" style="margin-top:8px;"></div>
+
+              <div class="card-head" style="margin-top:12px;">
+                <h4>📅 Personal Schedule Events (個人行程表)</h4>
+              </div>
+              <div class="form-grid">
+                <label>日期 Date <input id="skSchDate" type="date" /></label>
+                <label>時間 Time <input id="skSchTime" type="time" value="10:00" /></label>
+                <label class="full-label">行程事項 Title
+                  <input id="skSchTitle" type="text" placeholder="例如：睇牙醫 / 家庭聚餐" />
+                </label>
+              </div>
+              <button id="skAddSchBtn" class="btn-small" style="margin-top:6px;">+ 新增行程</button>
+              <div id="skScheduleList" class="item-list compact" style="margin-top:8px;"></div>
+
+              <details class="locked-details" style="margin-top:10px;">
+                <summary>✉️ Email Inbox Reader (IMAP / POP3 SSL 設定) <span id="skMailBadge" class="muted"></span></summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <label>Protocol
+                    <select id="skMailProto">
+                      <option value="imap">IMAP4 SSL (推薦)</option>
+                      <option value="pop3">POP3 SSL</option>
+                    </select>
+                  </label>
+                  <label>Port <input id="skMailPort" type="number" value="993" /></label>
+                  <label>Host <input id="skMailHost" type="text" placeholder="imap.gmail.com" /></label>
+                  <label>Email <input id="skMailUser" type="text" placeholder="you@gmail.com" /></label>
+                  <label class="full-label">App Password (安全存於 .env)
+                    <input id="skMailPass" type="password" placeholder="Leave blank to keep existing" />
+                  </label>
+                </div>
+                <button id="skSaveMailBtn" class="btn-small" style="margin-top:6px;">💾 Save Email Inbox</button>
+              </details>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SELF-DIAGNOSIS (自己診断) LIVE REPORT MODAL -->
+  <div id="diagModal" class="auth-overlay hidden">
+    <div class="auth-card" style="max-width:520px;width:92%;">
+      <div class="card-head" style="margin-bottom:8px;">
+        <h2 style="margin:0;font-size:17px;">🩺 ATOM Self-Diagnosis (小飛俠全身自我檢查)</h2>
+        <button id="closeDiagModalBtn" class="btn-small">✕</button>
+      </div>
+      <div class="diag-prog-wrap">
+        <div id="diagProgBar" class="diag-prog-bar" style="width:0%;"></div>
+      </div>
+      <p id="diagSummaryText" class="muted" style="margin:8px 0 10px;font-size:13px;">Ready to run 9-point hardware check.</p>
+      <div id="diagItemsList" class="diag-list"></div>
+      <div class="btn-row" style="margin-top:12px;justify-content:flex-end;">
+        <button id="runDiagAgainBtn" class="btn-primary">🔄 Run Self-Diagnosis</button>
+        <button id="closeDiagModalBtn2" class="btn-secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

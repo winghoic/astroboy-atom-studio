@@ -1,0 +1,69 @@
+{
+  "id": "sing_sway",
+  "name": "Singing Sway",
+  "name_yue": "唱歌搖擺",
+  "description": "Gentle rhythmic head and arm swaying while Astro Boy sings a song.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -16.0,
+        "head_pitch": 10.0,
+        "r_shoulder_pitch": 55.0,
+        "r_shoulder_roll": 35.0,
+        "r_elbow_pitch": 70.0,
+        "l_shoulder_pitch": 35.0,
+        "l_shoulder_roll": 25.0,
+        "l_elbow_pitch": 55.0
+      },
+      "note": "Sway left"
+    },
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 16.0,
+        "head_pitch": 8.0,
+        "r_shoulder_pitch": 35.0,
+        "r_shoulder_roll": 25.0,
+        "r_elbow_pitch": 55.0,
+        "l_shoulder_pitch": 55.0,
+        "l_shoulder_roll": 35.0,
+        "l_elbow_pitch": 70.0
+      },
+      "note": "Sway right"
+    },
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -12.0,
+        "head_pitch": 14.0,
+        "r_shoulder_pitch": 85.0,
+        "r_shoulder_roll": 45.0,
+        "r_elbow_pitch": 60.0,
+        "l_shoulder_pitch": 85.0,
+        "l_shoulder_roll": 45.0,
+        "l_elbow_pitch": 60.0
+      },
+      "note": "Chorus lift"
+    },
+    {
+      "duration_ms": 550,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Return neutral"
+    }
+  ]
+}

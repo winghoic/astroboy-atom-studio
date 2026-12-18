@@ -1,0 +1,29 @@
+{
+  "id": "sing_song",
+  "name": "Sing a Cantonese Song",
+  "name_yue": "小飛俠唱歌",
+  "description": "Astro Boy sways happily and sings a cheerful little Cantonese tune.",
+  "triggers_yue": [
+    "唱歌",
+    "唱首歌",
+    "sing"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "happy"
+    },
+    {
+      "type": "speak",
+      "text": "啦啦啦～飛上天空嘅小飛俠，十萬馬力唔怕難！每日陪住你開心笑，啦啦啦～好唔好聽呀？"
+    },
+    {
+      "type": "motion",
+      "motion_id": "sing_sway"
+    },
+    {
+      "type": "display",
+      "expression": "neutral"
+    }
+  ]
+}

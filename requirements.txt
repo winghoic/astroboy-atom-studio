@@ -1,0 +1,8 @@
+starlette>=0.38.0
+uvicorn>=0.30.0
+pydantic>=2.7.0
+requests>=2.31.0
+pyserial>=3.5
+wsproto>=1.2.0
+
+edge-tts>=6.1.12

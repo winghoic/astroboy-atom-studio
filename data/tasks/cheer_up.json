@@ -1,0 +1,30 @@
+{
+  "id": "cheer_up",
+  "name": "Cheer You Up",
+  "name_yue": "打氣加油",
+  "description": "Cheers enthusiastically with both arms and encouraging Cantonese words.",
+  "triggers_yue": [
+    "加油",
+    "打氣",
+    "好攰",
+    "鼓勵我"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "excited"
+    },
+    {
+      "type": "speak",
+      "text": "唔使擔心呀！你一直都做得好好，阿童木幫你打氣！加油加油！"
+    },
+    {
+      "type": "motion",
+      "motion_id": "celebrate"
+    },
+    {
+      "type": "display",
+      "expression": "happy"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "salute",
+  "name": "Salute",
+  "name_yue": "敬禮",
+  "description": "Right hand salute gesture with bent elbow and head slightly nodding",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_elbow_pitch": 90.0,
+        "r_shoulder_roll": 30.0,
+        "r_shoulder_pitch": 45.0
+      },
+      "note": "Bring right hand up to salute position"
+    },
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_shoulder_pitch": 45.0,
+        "r_shoulder_roll": 30.0,
+        "head_pitch": 10.0,
+        "r_elbow_pitch": 90.0
+      },
+      "note": "Slight nod while saluting"
+    },
+    {
+      "duration_ms": 600,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "head_pitch": 0.0
+      },
+      "note": "Return smoothly to neutral"
+    }
+  ]
+}

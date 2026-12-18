@@ -1,0 +1,36 @@
+{
+  "id": "radio_taiso",
+  "name": "Morning Radio Calisthenics",
+  "name_yue": "小飛俠廣播體操",
+  "description": "Classic Kodansha ATOM radio calisthenics exercise with Cantonese counting.",
+  "triggers_yue": [
+    "早操",
+    "做體操",
+    "廣播體操",
+    "體操",
+    "做運動",
+    "拉筋"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "happy"
+    },
+    {
+      "type": "speak",
+      "text": "一齊跟住小飛俠做早操啦！準備好未？一、二、三、四，舉高雙手伸展一下！五、六、七、八，張開雙手深呼吸！"
+    },
+    {
+      "type": "motion",
+      "motion_id": "radio_taiso"
+    },
+    {
+      "type": "speak",
+      "text": "做完早操成個人精神晒！你做得好好呀！"
+    },
+    {
+      "type": "display",
+      "expression": "neutral"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# Secrets & credentials (NEVER commit!)
+.env
+.env.*
+!.env.example
+.ssh/
+*.pem
+*.key
+*_rsa
+*_rsa.pub
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+
+# Large SD card backups & copyrighted factory manuals
+*.img
+*.img.gz
+backup/
+atom_guide.pdf
+atom_kurashi.pdf
+
+# Runtime user data, audio cache & personal photos
+data/audio_cache/
+data/surveillance/
+data/friends_photos/
+data/friends.json
+data/messages.json
+data/schedule.json
+data/atom_settings.json
+data/games_state.json
+
+# Stray empty mount folders
+ 2/
+umount/

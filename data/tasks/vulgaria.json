@@ -1,0 +1,18 @@
+{
+  "id": "vulgaria",
+  "name": "Vulgaria",
+  "name_yue": "低俗喜劇",
+  "description": "waving",
+  "triggers_yue": [
+    "低俗喜劇"
+  ],
+  "steps": [
+    {
+      "type": "speak",
+      "text": "荷蘭豆攞嚟炒豬嗨加嘛 呢個定劣嚟加嘛！",
+      "motion_id": null,
+      "expression": null,
+      "duration_ms": null
+    }
+  ]
+}

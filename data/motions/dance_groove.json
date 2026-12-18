@@ -1,0 +1,99 @@
+{
+  "id": "dance_groove",
+  "name": "Astro Dance Groove",
+  "name_yue": "小飛俠跳舞",
+  "description": "Classic rhythmic Astro Boy upper-body dance with alternating arm grooves, head bobs, and a celebratory finish.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 380,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -18.0,
+        "head_pitch": 10.0,
+        "r_shoulder_pitch": 110.0,
+        "r_shoulder_roll": 55.0,
+        "r_elbow_pitch": 75.0,
+        "l_shoulder_pitch": 20.0,
+        "l_shoulder_roll": 20.0,
+        "l_elbow_pitch": 45.0
+      },
+      "note": "Groove right up"
+    },
+    {
+      "duration_ms": 380,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 18.0,
+        "head_pitch": -8.0,
+        "r_shoulder_pitch": 20.0,
+        "r_shoulder_roll": 20.0,
+        "r_elbow_pitch": 45.0,
+        "l_shoulder_pitch": 110.0,
+        "l_shoulder_roll": 55.0,
+        "l_elbow_pitch": 75.0
+      },
+      "note": "Groove left up"
+    },
+    {
+      "duration_ms": 350,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -20.0,
+        "head_pitch": 12.0,
+        "r_shoulder_pitch": 125.0,
+        "r_shoulder_roll": 70.0,
+        "r_elbow_pitch": 35.0,
+        "l_shoulder_pitch": 45.0,
+        "l_shoulder_roll": 35.0,
+        "l_elbow_pitch": 85.0
+      },
+      "note": "Disco right reach"
+    },
+    {
+      "duration_ms": 350,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 20.0,
+        "head_pitch": 12.0,
+        "r_shoulder_pitch": 45.0,
+        "r_shoulder_roll": 35.0,
+        "r_elbow_pitch": 85.0,
+        "l_shoulder_pitch": 125.0,
+        "l_shoulder_roll": 70.0,
+        "l_elbow_pitch": 35.0
+      },
+      "note": "Disco left reach"
+    },
+    {
+      "duration_ms": 420,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 18.0,
+        "r_shoulder_pitch": 140.0,
+        "r_shoulder_roll": 50.0,
+        "r_elbow_pitch": 20.0,
+        "l_shoulder_pitch": 140.0,
+        "l_shoulder_roll": 50.0,
+        "l_elbow_pitch": 20.0
+      },
+      "note": "Big double-arm finale"
+    },
+    {
+      "duration_ms": 550,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Return neutral"
+    }
+  ]
+}

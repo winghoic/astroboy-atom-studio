@@ -1,0 +1,55 @@
+{
+  "id": "celebrate",
+  "name": "Celebrate / Cheer",
+  "name_yue": "舉手歡呼打氣",
+  "description": "Raises both arms in celebration and pumps elbows excitedly.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": 16.0,
+        "r_shoulder_pitch": 135.0,
+        "r_shoulder_roll": 35.0,
+        "r_elbow_pitch": 25.0,
+        "l_shoulder_pitch": 135.0,
+        "l_shoulder_roll": 35.0,
+        "l_elbow_pitch": 25.0
+      },
+      "note": "Both arms high"
+    },
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_elbow_pitch": 70.0,
+        "l_elbow_pitch": 70.0
+      },
+      "note": "Pump elbows down"
+    },
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_elbow_pitch": 20.0,
+        "l_elbow_pitch": 20.0
+      },
+      "note": "Pump arms up"
+    },
+    {
+      "duration_ms": 580,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Back to seated neutral"
+    }
+  ]
+}

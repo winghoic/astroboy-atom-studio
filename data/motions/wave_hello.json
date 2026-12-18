@@ -1,0 +1,63 @@
+{
+  "id": "wave_hello",
+  "name": "Wave Hello",
+  "name_yue": "揮手打招呼",
+  "description": "Raises right arm and waves cheerfully while tilting head slightly.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 8.0,
+        "head_pitch": 6.0,
+        "r_shoulder_pitch": 115.0,
+        "r_shoulder_roll": 45.0,
+        "r_elbow_pitch": 75.0,
+        "l_shoulder_pitch": 5.0,
+        "l_shoulder_roll": 12.0,
+        "l_elbow_pitch": 18.0
+      },
+      "note": "Raise right arm"
+    },
+    {
+      "duration_ms": 280,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_shoulder_roll": 75.0,
+        "r_elbow_pitch": 90.0
+      },
+      "note": "Wave outward"
+    },
+    {
+      "duration_ms": 280,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_shoulder_roll": 30.0,
+        "r_elbow_pitch": 65.0
+      },
+      "note": "Wave inward"
+    },
+    {
+      "duration_ms": 280,
+      "easing": "ease_in_out",
+      "joints": {
+        "r_shoulder_roll": 75.0,
+        "r_elbow_pitch": 90.0
+      },
+      "note": "Wave outward again"
+    },
+    {
+      "duration_ms": 550,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0
+      },
+      "note": "Lower arm to seated neutral"
+    }
+  ]
+}

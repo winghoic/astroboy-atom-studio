@@ -1,0 +1,81 @@
+{
+  "id": "radio_taiso",
+  "name": "Radio Calisthenics (Upper Body)",
+  "name_yue": "小飛俠早操體操",
+  "description": "Classic Kodansha ATOM radio calisthenics adapted safely for seated upper-body stretching.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 650,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 15.0,
+        "r_shoulder_pitch": 145.0,
+        "r_shoulder_roll": 20.0,
+        "r_elbow_pitch": 10.0,
+        "l_shoulder_pitch": 145.0,
+        "l_shoulder_roll": 20.0,
+        "l_elbow_pitch": 10.0
+      },
+      "note": "1-2: Stretch both arms overhead"
+    },
+    {
+      "duration_ms": 600,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 20.0,
+        "r_shoulder_roll": 100.0,
+        "r_elbow_pitch": 10.0,
+        "l_shoulder_pitch": 20.0,
+        "l_shoulder_roll": 100.0,
+        "l_elbow_pitch": 10.0
+      },
+      "note": "3-4: Open arms wide to sides"
+    },
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -25.0,
+        "r_shoulder_pitch": 85.0,
+        "r_shoulder_roll": 30.0,
+        "r_elbow_pitch": 90.0,
+        "l_shoulder_pitch": 85.0,
+        "l_shoulder_roll": 30.0,
+        "l_elbow_pitch": 90.0
+      },
+      "note": "5-6: Arms bent + look left"
+    },
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 25.0,
+        "r_shoulder_pitch": 135.0,
+        "r_shoulder_roll": 65.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 135.0,
+        "l_shoulder_roll": 65.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "7-8: Big chest open + look right"
+    },
+    {
+      "duration_ms": 650,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Finish at seated neutral"
+    }
+  ]
+}

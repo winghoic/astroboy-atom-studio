@@ -1,0 +1,48 @@
+{
+  "id": "hero_pose",
+  "name": "Astro Boy Hero Pose",
+  "name_yue": "小飛俠英雄甫士",
+  "description": "Iconic Astro Boy takeoff pose with right arm raised skyward and proud head tilt.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 520,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 10.0,
+        "head_pitch": 16.0,
+        "r_shoulder_pitch": 145.0,
+        "r_shoulder_roll": 25.0,
+        "r_elbow_pitch": 10.0,
+        "l_shoulder_pitch": 15.0,
+        "l_shoulder_roll": 35.0,
+        "l_elbow_pitch": 85.0
+      },
+      "note": "Skyward hero pose"
+    },
+    {
+      "duration_ms": 600,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 10.0,
+        "head_pitch": 16.0
+      },
+      "note": "Hold proud pose"
+    },
+    {
+      "duration_ms": 550,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Return neutral"
+    }
+  ]
+}

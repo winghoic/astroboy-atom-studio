@@ -1,0 +1,39 @@
+{
+  "id": "thinking",
+  "name": "Thinking Pose",
+  "name_yue": "思考姿勢",
+  "description": "Tilts head and brings right hand up thoughtfully.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 550,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -16.0,
+        "head_pitch": 12.0,
+        "r_shoulder_pitch": 70.0,
+        "r_shoulder_roll": 12.0,
+        "r_elbow_pitch": 95.0,
+        "l_shoulder_pitch": 10.0,
+        "l_shoulder_roll": 15.0,
+        "l_elbow_pitch": 30.0
+      },
+      "note": "Hold thinking pose"
+    },
+    {
+      "duration_ms": 600,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Relax back"
+    }
+  ]
+}

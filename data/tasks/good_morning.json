@@ -1,0 +1,30 @@
+{
+  "id": "good_morning",
+  "name": "Good Morning Greeting",
+  "name_yue": "早晨問好",
+  "description": "Cheerful morning greeting in Cantonese with stretch and wave.",
+  "triggers_yue": [
+    "早晨",
+    "早安",
+    "good morning",
+    "起身"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "happy"
+    },
+    {
+      "type": "speak",
+      "text": "早晨呀！訓得好唔好呢？小飛俠祝你今日開開心心，一齊加油啦！"
+    },
+    {
+      "type": "motion",
+      "motion_id": "wave_hello"
+    },
+    {
+      "type": "display",
+      "expression": "neutral"
+    }
+  ]
+}

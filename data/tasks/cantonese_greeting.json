@@ -1,0 +1,30 @@
+{
+  "id": "cantonese_greeting",
+  "name": "Cantonese Greeting",
+  "name_yue": "廣東話打招呼",
+  "description": "Astro Boy smiles, waves hello, and greets you in natural Cantonese.",
+  "triggers_yue": [
+    "打招呼",
+    "哈囉",
+    "你好",
+    "揮下手"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "happy"
+    },
+    {
+      "type": "speak",
+      "text": "哈囉！我係阿童木！好開心見到你，今日想我幫你做啲咩呀？"
+    },
+    {
+      "type": "motion",
+      "motion_id": "wave_hello"
+    },
+    {
+      "type": "display",
+      "expression": "neutral"
+    }
+  ]
+}

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATOM Chest Display — Touch Menu, Smart Clock &amp; Health</title>
+  <style>
+    * { box-sizing: border-box; -moz-user-select: none; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #050a14; color: #f1f5f9;
+      font-family: "DejaVu Sans", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    .chest-shell {
+      display: flex; flex-direction: column; justify-content: space-between;
+      width: 100%; height: 100%; padding: 8px 12px;
+      background: #071326;
+      background: radial-gradient(circle at 50% 35%, #0e2240 0%, #050a14 75%);
+    }
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: #94a3b8;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      padding-bottom: 4px;
+    }
+    .hud-brand {
+      display: flex; align-items: center;
+      font-weight: 700; color: #38bdf8; letter-spacing: 0.4px;
+    }
+    .pulse-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: #4ade80; box-shadow: 0 0 8px #4ade80;
+      margin-right: 5px;
+    }
+    .pulse-dot.armed { background: #f87171; box-shadow: 0 0 8px #f87171; }
+    .hud-tabs { display: flex; align-items: center; }
+    .nav-btn {
+      background: rgba(15, 23, 42, 0.92); color: #93c5fd;
+      border: 1px solid #1e3a5f; border-radius: 5px;
+      padding: 3px 8px; font-size: 11px; font-weight: 700;
+      cursor: pointer; margin-left: 4px;
+    }
+    .nav-btn.active {
+      background: #0284c7; color: #ffffff; border-color: #38bdf8;
+    }
+
+    /* VIEWS */
+    .view-panel { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+    .mode-clock    #clockView    { display: flex; }
+    .mode-menu     #menuView     { display: flex; }
+    .mode-terminal #terminalView { display: flex; }
+    .mode-health   #healthView   { display: flex; }
+
+    /* 1. IDLE CLOCK VIEW */
+    .clock-view {
+      justify-content: center; align-items: center; text-align: center; cursor: pointer;
+    }
+    .clock-time {
+      font-size: 180px; font-weight: 800; line-height: 0.92;
+      letter-spacing: -4px; color: #e0f2fe;
+      text-shadow: 0 0 28px rgba(56, 189, 248, 0.65);
+      margin-bottom: 10px; white-space: nowrap;
+    }
+    .clock-sec { font-size: 50px; color: #38bdf8; vertical-align: super; margin-left: 4px; }
+    .clock-date { font-size: 20px; color: #bae6fd; font-weight: 600; margin-bottom: 8px; }
+    .clock-mood {
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(14, 165, 233, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 13px; color: #e0f2fe;
+    }
+
+    /* 2. INTERACTIVE TOUCH MENU VIEW (3x2 CHUNKY TILES) */
+    .menu-view { justify-content: space-between; padding: 6px 0 4px; }
+    .touch-grid {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-content: space-between; flex: 1;
+    }
+    .touch-tile {
+      width: 32%; height: 47%;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(15, 28, 52, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px; color: #f8fafc;
+      font-weight: 700; cursor: pointer; padding: 4px;
+      text-align: center;
+    }
+    .touch-tile:active { background: #0284c7; border-color: #7dd3fc; }
+    .touch-tile.danger { border-color: rgba(248, 113, 113, 0.6); background: rgba(69, 10, 10, 0.65); }
+    .touch-ico { font-size: 22px; line-height: 1.1; margin-bottom: 3px; }
+    .touch-lbl { font-size: 11px; line-height: 1.15; }
+    .menu-subrow {
+      display: flex; justify-content: space-between; margin-top: 5px;
+    }
+    .sub-pill {
+      flex: 1; margin: 0 2px; padding: 5px 4px;
+      background: rgba(15, 23, 42, 0.9); color: #cbd5e1;
+      border: 1px solid #334155; border-radius: 6px;
+      font-size: 10px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .sub-pill.on { background: rgba(22, 163, 74, 0.35); border-color: #4ade80; color: #dcfce7; }
+    .sub-pill.warn { background: rgba(220, 38, 38, 0.35); border-color: #f87171; color: #fee2e2; }
+
+    /* 3. LIVE CANTONESE TERMINAL VIEW */
+    .terminal-view {
+      margin: 4px 0; background: rgba(4, 9, 18, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px;
+      padding: 6px 8px; font-family: "DejaVu Sans Mono", "Consolas", monospace;
+    }
+    .term-status {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: #38bdf8;
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.25);
+      padding-bottom: 3px; margin-bottom: 4px;
+    }
+    .term-badge {
+      padding: 1px 6px; border-radius: 4px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.18); color: #4ade80;
+    }
+    .term-badge.thinking { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+    .term-log { flex: 1; overflow-y: auto; font-size: 12px; line-height: 1.38; }
+    .line { word-wrap: break-word; margin-bottom: 4px; }
+    .line.user { color: #93c5fd; }
+    .line.atom { color: #86efac; }
+    .line.exec { color: #fcd34d; font-size: 0.9em; }
+    .line.sys  { color: #94a3b8; font-size: 0.88em; }
+    .cursor {
+      display: inline-block; width: 6px; height: 10px;
+      background: #38bdf8; vertical-align: -1px; margin-left: 3px;
+    }
+
+    /* 4. BATTERY & THERMAL HEALTH VIEW */
+    .health-view { justify-content: space-between; padding: 6px 0 4px; }
+    .health-grid {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-content: space-between; flex: 1;
+    }
+    .h-card {
+      width: 48.5%; height: 47%;
+      background: rgba(15, 28, 52, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 9px; padding: 6px 8px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .h-lbl { font-size: 10px; color: #94a3b8; font-weight: 700; }
+    .h-val { font-size: 20px; font-weight: 800; color: #e0f2fe; margin-top: 2px; }
+    .h-sub { font-size: 9px; color: #7dd3fc; margin-top: 1px; }
+    .h-val.hot { color: #f87171; }
+    .h-val.ok  { color: #4ade80; }
+
+    .hud-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: #94a3b8;
+      border-top: 1px solid rgba(56, 189, 248, 0.2);
+      padding-top: 3px;
+    }
+    .toast-bar {
+      position: fixed; left: 8px; right: 8px; bottom: 24px;
+      background: rgba(2, 132, 199, 0.95); color: #ffffff;
+      border-radius: 6px; padding: 4px 8px; font-size: 11px;
+      font-weight: 700; text-align: center; display: none;
+    }
+
+    /* Compact wide-but-short layout (Tab 4 Chest Preview iframe, 210px tall) */
+    @media (max-height: 280px) and (min-width: 421px) {
+      .chest-shell { padding: 4px 10px; }
+      .hud-top, .hud-bottom { font-size: 10px; padding-bottom: 2px; padding-top: 2px; }
+      .clock-time { font-size: 92px; letter-spacing: -2px; line-height: 0.92; margin-bottom: 4px; }
+      .clock-sec { font-size: 28px; }
+      .clock-date { font-size: 14px; margin-bottom: 3px; }
+      .clock-mood { font-size: 11px; padding: 2px 10px; }
+      .touch-ico { font-size: 18px; }
+      .h-val { font-size: 16px; }
+    }
+
+    /* Tuned specifically for ATOM's 320x240 built-in chest touchscreen LCD */
+    @media (max-width: 420px) {
+      .chest-shell { padding: 2px 4px; }
+      .hud-top, .hud-bottom { font-size: 9px; padding-bottom: 2px; padding-top: 2px; }
+      .nav-btn { font-size: 9px; padding: 2px 5px; margin-left: 3px; }
+      .clock-time {
+        font-size: 104px; letter-spacing: -5px; line-height: 0.88;
+        margin-top: 4px; margin-bottom: 12px;
+        -moz-transform: scaleY(1.24);
+        transform: scaleY(1.24);
+      }
+      .clock-sec { display: none; }
+      .clock-date { font-size: 16px; margin-bottom: 4px; }
+      .clock-mood { font-size: 11px; padding: 2px 10px; }
+      .touch-ico { font-size: 20px; margin-bottom: 2px; }
+      .touch-lbl { font-size: 10px; }
+      .term-log { font-size: 11px; }
+      .h-val { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="shell" class="chest-shell mode-clock">
+    <div class="hud-top">
+      <div class="hud-brand">
+        <span id="statusDot" class="pulse-dot"></span>
+        <span>ATOM · 小飛俠</span>
+      </div>
+      <div class="hud-tabs">
+        <button id="btnClock"  class="nav-btn active">時鐘</button>
+        <button id="btnMenu"   class="nav-btn">選單</button>
+        <button id="btnTerm"   class="nav-btn">對話</button>
+        <button id="btnHealth" class="nav-btn">健康</button>
+      </div>
+    </div>
+
+    <!-- 1. IDLE SMART CLOCK (Tap anywhere to open Touch Menu!) -->
+    <div id="clockView" class="view-panel clock-view" title="Tap anywhere to open Touch Menu">
+      <div class="clock-time"><span id="clockHM">--:--</span><span id="clockS" class="clock-sec">--</span></div>
+      <div id="clockDate" class="clock-date">Loading...</div>
+      <div id="clockMood" class="clock-mood">👂 隨時叫「小飛俠」· 輕觸開啟選單</div>
+    </div>
+
+    <!-- 2. INTERACTIVE TOUCH MENU -->
+    <div id="menuView" class="view-panel menu-view">
+      <div class="touch-grid">
+        <button class="touch-tile" data-act="listen">
+          <span class="touch-ico">🎙️</span>
+          <span class="touch-lbl">講廣東話</span>
+        </button>
+        <button class="touch-tile" data-act="vision">
+          <span class="touch-ico">👁️</span>
+          <span class="touch-lbl">睇下前面</span>
+        </button>
+        <button class="touch-tile" data-act="dance">
+          <span class="touch-ico">💃</span>
+          <span class="touch-lbl">跳阿童木舞</span>
+        </button>
+        <button class="touch-tile" data-act="video">
+          <span class="touch-ico">📺</span>
+          <span class="touch-lbl">播卡通片</span>
+        </button>
+        <button class="touch-tile" data-act="cycle_eye">
+          <span class="touch-ico">💡</span>
+          <span class="touch-lbl" id="tileEyeLbl">換眼燈色</span>
+        </button>
+        <button class="touch-tile danger" data-act="stop">
+          <span class="touch-ico">⏹</span>
+          <span class="touch-lbl">全部停止</span>
+        </button>
+      </div>
+      <div class="menu-subrow">
+        <button id="btnTouchWeather" class="sub-pill" data-act="weather">🌤️ 天氣</button>
+        <button id="btnTouchNews"    class="sub-pill" data-act="news">📰 新聞</button>
+        <button id="btnTouchPose"    class="sub-pill" data-act="atom_pose">🦸 甫士</button>
+        <button id="btnTouchArm"     class="sub-pill" data-act="toggle_armed">🚨 監控</button>
+      </div>
+    </div>
+
+    <!-- 3. LIVE TALKING TERMINAL -->
+    <div id="terminalView" class="view-panel terminal-view">
+      <div class="term-status">
+        <span>ATOM://CANTONESE</span>
+        <span id="termBadge" class="term-badge">ACTIVE</span>
+      </div>
+      <div id="termLog" class="term-log"></div>
+      <div style="font-size:10px;color:#64748b;margin-top:2px;">
+        <span id="idleCountdown">Clock in 15s</span><span class="cursor"></span>
+      </div>
+    </div>
+
+    <!-- 4. BATTERY & THERMAL HEALTH MONITOR -->
+    <div id="healthView" class="view-panel health-view">
+      <div class="health-grid">
+        <div class="h-card">
+          <div class="h-lbl">🔋 電池 / 電源</div>
+          <div id="hBatVal" class="h-val">--</div>
+          <div id="hBatSub" class="h-sub">Checking...</div>
+        </div>
+        <div class="h-card">
+          <div class="h-lbl">🌡️ CPU 溫度</div>
+          <div id="hCpuVal" class="h-val">--</div>
+          <div id="hCpuSub" class="h-sub">RAM: --</div>
+        </div>
+        <div class="h-card">
+          <div class="h-lbl">⚙️ 關節溫度</div>
+          <div id="hServoVal" class="h-val">--</div>
+          <div id="hServoSub" class="h-sub">Upper-Body Lock</div>
+        </div>
+        <div class="h-card" style="cursor:pointer;" id="hFanCard" data-act="toggle_fan">
+          <div class="h-lbl">🌀 散熱風扇 (輕觸開關)</div>
+          <div id="hFanVal" class="h-val">OFF</div>
+          <div id="hFanSub" class="h-sub">Mode: AUTO</div>
+        </div>
+      </div>
+      <div class="menu-subrow">
+        <button id="btnTouchHF" class="sub-pill on" data-act="toggle_handsfree">👂 免提: ON</button>
+        <button class="sub-pill" data-act="diagnose">🩺 自我檢查</button>
+        <button class="sub-pill" data-act="refresh_health">🔄 更新</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <span id="connState">● ONLINE</span>
+      <span id="hudHealthMini">🔋 -- · 🌡️ --</span>
+      <span id="exprState">NEUTRAL</span>
+    </div>
+  </div>
+
+  <div id="toastBar" class="toast-bar"></div>
+
+  <script>
+    (function () {
+      var WEEKDAYS_YUE = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+      var IDLE_TIMEOUT_MS = 15000;
+      var MENU_IDLE_MS = 25000;
+      var curMode = "clock";
+      var manualPin = false;
+      var lastActiveAt = 0;
+      var toastTimer = null;
+
+      function pad2(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      function showToast(msg) {
+        var el = document.getElementById("toastBar");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.style.display = "none"; }, 2200);
+      }
+
+      function postChestAction(action, arg) {
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/chest/action", true);
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                var data = JSON.parse(xhr.responseText);
+                if (data.health) updateHealthUI(data.health);
+                if (data.surveillance) updateSurvUI(data.surveillance);
+                if (data.handsfree) updateHfUI(data.handsfree, null);
+              } catch (e) {}
+            } else {
+              showToast("需要登入或操作失敗");
+            }
+          }
+        };
+        xhr.send(JSON.stringify({ action: action, arg: arg || null }));
+      }
+
+      function fetchChestHealth() {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", "/api/chest/health", true);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4 && xhr.status === 200) {
+            try {
+              updateHealthUI(JSON.parse(xhr.responseText));
+            } catch (e) {}
+          }
+        };
+        xhr.send();
+      }
+
+      function setMode(mode, isManual) {
+        curMode = mode;
+        var shell = document.getElementById("shell");
+        shell.className = "chest-shell mode-" + mode;
+        var map = { clock: "btnClock", menu: "btnMenu", terminal: "btnTerm", health: "btnHealth" };
+        var keys = ["clock", "menu", "terminal", "health"];
+        for (var i = 0; i < keys.length; i++) {
+          var b = document.getElementById(map[keys[i]]);
+          if (b) b.className = "nav-btn" + (keys[i] === mode ? " active" : "");
+        }
+        lastActiveAt = Date.now();
+        manualPin = (mode === "terminal" && !!isManual);
+        if (mode === "health") fetchChestHealth();
+      }
+
+      function updateClock() {
+        var now = new Date();
+        var hh = pad2(now.getHours());
+        var mm = pad2(now.getMinutes());
+        var ss = pad2(now.getSeconds());
+        document.getElementById("clockHM").textContent = hh + ":" + mm;
+        document.getElementById("clockS").textContent = ss;
+        document.getElementById("clockDate").textContent =
+          now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日 · " + WEEKDAYS_YUE[now.getDay()] + " · " + ss + "s";
+
+        if (curMode === "terminal" && !manualPin) {
+          var left = Math.max(0, Math.ceil((IDLE_TIMEOUT_MS - (Date.now() - lastActiveAt)) / 1000));
+          document.getElementById("idleCountdown").textContent = "Clock in " + left + "s";
+          if (left <= 0) setMode("clock", false);
+        } else if (curMode === "terminal" && manualPin) {
+          document.getElementById("idleCountdown").textContent = "Terminal pinned";
+        } else if ((curMode === "menu" || curMode === "health") && (Date.now() - lastActiveAt) > MENU_IDLE_MS) {
+          setMode("clock", false);
+        }
+      }
+
+      function updateHealthUI(h) {
+        if (!h) return;
+        var batTxt = (h.battery_pct !== null && h.battery_pct !== undefined)
+          ? (h.battery_pct + "%" + (h.ac_connected ? " ⚡" : ""))
+          : (h.ac_connected ? "AC ⚡" : "--");
+        var cpuTxt = (h.cpu_temp_c !== null && h.cpu_temp_c !== undefined) ? (h.cpu_temp_c + "°C") : "--";
+        var srvTxt = (h.servo_max_temp_c !== null && h.servo_max_temp_c !== undefined) ? (h.servo_max_temp_c + "°C") : "--";
+
+        document.getElementById("hudHealthMini").textContent = "🔋 " + batTxt + " · 🌡️ " + cpuTxt;
+        var bEl = document.getElementById("hBatVal");
+        bEl.textContent = batTxt;
+        bEl.className = "h-val" + (h.battery_pct !== null && h.battery_pct <= 20 ? " hot" : " ok");
+        document.getElementById("hBatSub").textContent =
+          (h.battery_mv ? ((h.battery_mv / 1000).toFixed(2) + "V") : "USB/DC") +
+          (h.battery_temp_c !== null && h.battery_temp_c !== undefined ? (" · " + h.battery_temp_c + "°C") : "");
+
+        var cEl = document.getElementById("hCpuVal");
+        cEl.textContent = cpuTxt;
+        cEl.className = "h-val" + (h.cpu_temp_c >= 68 ? " hot" : " ok");
+        document.getElementById("hCpuSub").textContent =
+          "RAM: " + (h.mem_used_pct !== null && h.mem_used_pct !== undefined ? (h.mem_used_pct + "%") : "--");
+
+        var sEl = document.getElementById("hServoVal");
+        sEl.textContent = srvTxt;
+        sEl.className = "h-val" + (h.servo_max_temp_c >= 58 ? " hot" : " ok");
+        document.getElementById("hServoSub").textContent = "Updated " + (h.updated_at || "--");
+
+        var fEl = document.getElementById("hFanVal");
+        fEl.textContent = h.fan_on ? "ON 🌀" : "OFF";
+        fEl.className = "h-val" + (h.fan_on ? " ok" : "");
+        document.getElementById("hFanSub").textContent = "Mode: " + String(h.fan_mode || "auto").toUpperCase();
+      }
+
+      function updateSurvUI(s) {
+        if (!s) return;
+        var armed = !!s.armed;
+        var priv = !!s.privacy_shutter;
+        document.getElementById("statusDot").className = "pulse-dot" + (armed ? " armed" : "");
+        var aBtn = document.getElementById("btnTouchArm");
+        if (aBtn) {
+          aBtn.textContent = armed ? "🚨 監控: ON" : "🚨 監控: OFF";
+          aBtn.className = "sub-pill" + (armed ? " warn" : "");
+        }
+        var pBtn = document.getElementById("btnTouchPrivacy");
+        if (pBtn) {
+          pBtn.textContent = priv ? "📷 私隱: ON" : "📷 私隱: OFF";
+          pBtn.className = "sub-pill" + (priv ? " on" : "");
+        }
+      }
+
+      function updateHfUI(hf, wk) {
+        var mood = document.getElementById("clockMood");
+        var hfb = document.getElementById("btnTouchHF");
+        hf = hf || {};
+        wk = wk || {};
+        if (hfb && typeof hf.enabled !== "undefined") {
+          hfb.textContent = hf.enabled ? "👂 免提小飛俠: ON" : "🔇 免提小飛俠: OFF";
+          hfb.className = "sub-pill" + (hf.enabled ? " on" : "");
+        }
+        if (mood) {
+          if (hf.state === "hearing") {
+            mood.textContent = "🎙️ 聽緊你講廣東話...";
+          } else if (hf.state === "transcribing") {
+            mood.textContent = "🧠 識別廣東話中...";
+          } else if (wk.is_awake) {
+            mood.textContent = "⚡ 已喚醒 · 請直接講指令";
+          } else if (hf.enabled) {
+            mood.textContent = "👂 隨時叫「" + (wk.wake_word || "小飛俠") + "」· 輕觸開啟選單";
+          } else {
+            mood.textContent = "輕觸螢幕開啟選單 · 叫「" + (wk.wake_word || "小飛俠") + "」";
+          }
+        }
+      }
+
+      function appendLine(role, prefix, text) {
+        var log = document.getElementById("termLog");
+        var div = document.createElement("div");
+        div.className = "line " + role;
+        div.textContent = prefix + " " + text;
+        log.appendChild(div);
+        while (log.children.length > 25) {
+          log.removeChild(log.firstChild);
+        }
+        log.scrollTop = log.scrollHeight;
+        setMode("terminal", false);
+      }
+
+      // Wire top navigation tabs
+      document.getElementById("btnClock").addEventListener("click",  function () { setMode("clock", false); });
+      document.getElementById("btnMenu").addEventListener("click",   function () { setMode("menu", false); });
+      document.getElementById("btnTerm").addEventListener("click",   function () { setMode("terminal", true); });
+      document.getElementById("btnHealth").addEventListener("click", function () { setMode("health", false); });
+      document.getElementById("clockView").addEventListener("click", function () { setMode("menu", false); });
+
+      // Wire all touch action buttons
+      var actEls = document.querySelectorAll("[data-act]");
+      for (var j = 0; j < actEls.length; j++) {
+        (function (el) {
+          el.addEventListener("click", function () {
+            lastActiveAt = Date.now();
+            var act = el.getAttribute("data-act");
+            if (act === "listen") {
+              showToast("🎙️ 開始收音 (4秒)...");
+              setMode("terminal", false);
+            } else if (act === "vision") {
+              showToast("👁️ 睇緊前面...");
+              setMode("terminal", false);
+            } else if (act === "dance") {
+              showToast("💃 跳阿童木進行曲！");
+            } else if (act === "video") {
+              showToast("📺 播 1980 鐵臂阿童木！");
+            } else if (act === "cycle_eye") {
+              showToast("💡 切換眼燈顏色");
+            } else if (act === "stop") {
+              showToast("⏹ 已停止動作與媒體");
+            } else if (act === "diagnose") {
+              showToast("🩺 開始 9 項自我檢查...");
+              setMode("terminal", false);
+            } else if (act === "weather") {
+              showToast("🌤️ 查詢香港實時天氣...");
+              setMode("terminal", false);
+            } else if (act === "news") {
+              showToast("📰 播報最新香港新聞...");
+              setMode("terminal", false);
+            } else if (act === "atom_pose") {
+              showToast("🦸 擺出阿童木甫士！");
+            }
+            postChestAction(act);
+          });
+        })(actEls[j]);
+      }
+
+      function connectChestWS() {
+        var proto = location.protocol === "https:" ? "wss:" : "ws:";
+        var ws;
+        try {
+          ws = new WebSocket(proto + "//" + location.host + "/ws/chest");
+        } catch (e) {
+          setTimeout(connectChestWS, 2000);
+          return;
+        }
+        ws.onopen = function () {
+          document.getElementById("connState").textContent = "● ONLINE";
+          fetchChestHealth();
+        };
+        ws.onclose = function () {
+          document.getElementById("connState").textContent = "○ Reconnecting";
+          setTimeout(connectChestWS, 1500);
+        };
+        ws.onmessage = function (ev) {
+          var msg;
+          try {
+            msg = JSON.parse(ev.data);
+          } catch (e) {
+            return;
+          }
+          if (msg.expression) {
+            var up = String(msg.expression).toUpperCase();
+            document.getElementById("exprState").textContent = up;
+            var badge = document.getElementById("termBadge");
+            badge.textContent = up;
+            badge.className = "term-badge" + (msg.expression === "thinking" ? " thinking" : "");
+          }
+          if (msg.health) updateHealthUI(msg.health);
+          if (msg.surveillance) updateSurvUI(msg.surveillance);
+          if (msg.handsfree || msg.wake) updateHfUI(msg.handsfree, msg.wake);
+          if (msg.type === "terminal_log") {
+            appendLine(msg.role || "sys", msg.prefix || "SYS >", msg.text || "");
+          } else if (msg.type === "speak" && msg.text) {
+            appendLine("atom", "ATOM >", msg.text);
+          } else if (msg.type === "motion_start" && msg.motion_id) {
+            appendLine("exec", "[MOTION]", "Playing " + msg.motion_id);
+          } else if (msg.type === "task_start" && msg.task_name) {
+            appendLine("exec", "[TASK]", "Running " + msg.task_name);
+          } else if (msg.type === "surveillance_event" && msg.event) {
+            appendLine("exec", "[CAM]", msg.event.summary_yue || ("Snapshot (" + msg.event.reason + ")"));
+          } else if (msg.type === "sleep_clock") {
+            setTimeout(function () { setMode("clock", false); }, 2500);
+          }
+        };
+      }
+
+      updateClock();
+      setInterval(updateClock, 500);
+      connectChestWS();
+    })();
+  </script>
+</body>
+</html>

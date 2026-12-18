@@ -1,0 +1,30 @@
+{
+  "id": "movie_slag_01",
+  "name": "Vulgaria",
+  "name_yue": "低俗喜劇",
+  "description": "waving",
+  "triggers_yue": [],
+  "steps": [
+    {
+      "type": "speak",
+      "text": "荷蘭豆攞嚟炒豬熹家嘛 呢個定劣嚟家嘛",
+      "motion_id": null,
+      "expression": null,
+      "duration_ms": null
+    },
+    {
+      "type": "motion",
+      "text": null,
+      "motion_id": "celebrate",
+      "expression": null,
+      "duration_ms": null
+    },
+    {
+      "type": "display",
+      "text": null,
+      "motion_id": null,
+      "expression": "neutral",
+      "duration_ms": null
+    }
+  ]
+}

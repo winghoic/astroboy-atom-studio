@@ -1,0 +1,38 @@
+{
+  "id": "dance_show",
+  "name": "Astro Boy Dance Show",
+  "name_yue": "小飛俠跳舞表演",
+  "description": "Classic Astro Boy dance routine in Cantonese with energetic arm grooves.",
+  "triggers_yue": [
+    "跳舞",
+    "跳隻舞",
+    "跳支舞",
+    "dance"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "excited"
+    },
+    {
+      "type": "speak",
+      "text": "好呀！音樂起！小飛俠而家跳隻舞畀你睇，一二三去啦！"
+    },
+    {
+      "type": "motion",
+      "motion_id": "dance_groove"
+    },
+    {
+      "type": "speak",
+      "text": "跳完啦！係咪好有節奏感呢？"
+    },
+    {
+      "type": "motion",
+      "motion_id": "nod_yes"
+    },
+    {
+      "type": "display",
+      "expression": "happy"
+    }
+  ]
+}

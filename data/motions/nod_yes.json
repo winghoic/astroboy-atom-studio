@@ -1,0 +1,41 @@
+{
+  "id": "nod_yes",
+  "name": "Nod Yes",
+  "name_yue": "點頭認同",
+  "description": "Friendly double head nod to show agreement or understanding.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 240,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": -20.0
+      },
+      "note": "Nod down 1"
+    },
+    {
+      "duration_ms": 240,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": 10.0
+      },
+      "note": "Nod up 1"
+    },
+    {
+      "duration_ms": 240,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": -18.0
+      },
+      "note": "Nod down 2"
+    },
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_pitch": 0.0
+      },
+      "note": "Return neutral"
+    }
+  ]
+}

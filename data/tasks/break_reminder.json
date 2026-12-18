@@ -1,0 +1,34 @@
+{
+  "id": "break_reminder",
+  "name": "Stretch & Break Reminder",
+  "name_yue": "休息伸懶腰提醒",
+  "description": "Reminds you in Cantonese to take a break, drink water, and stretch your arms.",
+  "triggers_yue": [
+    "休息",
+    "伸懶腰",
+    "飲水",
+    "提我休息"
+  ],
+  "steps": [
+    {
+      "type": "display",
+      "expression": "happy"
+    },
+    {
+      "type": "speak",
+      "text": "做咗咁耐嘢啦！一齊舉高雙手伸個懶腰，再飲啖水休息下啦！"
+    },
+    {
+      "type": "motion",
+      "motion_id": "celebrate"
+    },
+    {
+      "type": "motion",
+      "motion_id": "nod_yes"
+    },
+    {
+      "type": "display",
+      "expression": "neutral"
+    }
+  ]
+}

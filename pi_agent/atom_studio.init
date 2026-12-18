@@ -1,0 +1,117 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          atom_studio
+# Required-Start:    $local_fs $remote_fs $network
+# Required-Stop:     $local_fs $remote_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Standalone Cantonese ATOM Studio & Chest Display
+### END INIT INFO
+
+DAEMON=/usr/bin/python3
+SCRIPT=/opt/atom_studio/standalone_studio.py
+PIDFILE=/var/run/atom_studio.pid
+LOGFILE=/var/log/atom_studio.log
+
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+export PYTHONIOENCODING=utf-8
+export SAPIE_HOME=/home/share/palro
+export LD_LIBRARY_PATH=/usr/local/lib:/home/share/palro/lib:/usr/palro/lib:$LD_LIBRARY_PATH
+
+launch_chest_ui() {
+    (
+        i=0
+        while [ $i -lt 30 ]; do
+            if curl -fsS http://127.0.0.1:8080/chest >/dev/null 2>&1; then
+                break
+            fi
+            sleep 1
+            i=$((i + 1))
+        done
+        # Permanently disable Firefox popups, telemetry banner, session restore, and ALL toolbars (true 320x240 kiosk!)
+        for prof in /root/.mozilla/firefox/*.default; do
+            if [ -d "$prof" ]; then
+                cat > "$prof/user.js" << 'EOF'
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("browser.sessionstore.max_resumed_crashes", 0);
+user_pref("browser.sessionstore.max_tabs_undo", 0);
+user_pref("browser.sessionstore.max_windows_undo", 0);
+user_pref("browser.startup.page", 1);
+user_pref("browser.startup.homepage", "http://127.0.0.1:8080/chest");
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("toolkit.telemetry.reportingpolicy.firstRun", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);
+user_pref("datareporting.policy.dataSubmissionPolicyAcceptedVersion", 2);
+user_pref("datareporting.policy.dataSubmissionPolicyNotifiedTime", "1999999999000");
+user_pref("browser.rights.3.shown", true);
+user_pref("browser.tabs.warnOnClose", false);
+user_pref("app.update.enabled", false);
+EOF
+                mkdir -p "$prof/chrome"
+                cat > "$prof/chrome/userChrome.css" << 'EOF'
+@namespace url("http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul");
+#navigator-toolbox, #TabsToolbar, #nav-bar, #PersonalToolbar, #toolbar-menubar,
+notification, .notificationbox-stack notification {
+  display: none !important;
+  visibility: collapse !important;
+  height: 0 !important;
+  min-height: 0 !important;
+}
+EOF
+                rm -f "$prof/sessionstore.js" "$prof/sessionstore.bak" "$prof/sessionCheckpoints.json" "$prof/sessionstore-backups/"* >/dev/null 2>&1 || true
+            fi
+        done
+        export DISPLAY=:0
+        echo 0 > /sys/class/graphics/fb1/blank 2>/dev/null || true
+        echo 1 > /sys/class/gpio/gpio22/value 2>/dev/null || true
+        /usr/bin/python3 /opt/atom_studio/fix_lcd_idmoff.py >/dev/null 2>&1 || true
+        xset s off >/dev/null 2>&1 || true
+        xset -dpms >/dev/null 2>&1 || true
+        xset s noblank >/dev/null 2>&1 || true
+        killall firefox >/dev/null 2>&1 || true
+        sleep 1
+        nohup /usr/bin/firefox --new-window http://127.0.0.1:8080/chest </dev/null >/dev/null 2>&1 &
+    ) &
+}
+
+case "$1" in
+    start)
+        echo "Starting ATOM Standalone Studio..."
+        # Ensure servo rail is powered on and built-in USB mic is unmuted
+        /home/share/palro/bin/tools/STM32Tool -61 >/dev/null 2>&1 || true
+        /usr/bin/amixer -c 2 sset Mic 44 cap >/dev/null 2>&1 || true
+        # Ensure port 8080 is allowed
+        iptables -C INPUT -p tcp --dport 8080 -j ACCEPT >/dev/null 2>&1 || \
+            iptables -I INPUT -p tcp --dport 8080 -j ACCEPT >/dev/null 2>&1 || true
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$SCRIPT" >> "$LOGFILE" 2>&1
+        launch_chest_ui
+        ;;
+    stop)
+        echo "Stopping ATOM Standalone Studio..."
+        start-stop-daemon -K -q -p "$PIDFILE" || true
+        killall xmosStub ActuatorTool >/dev/null 2>&1 || true
+        rm -f "$PIDFILE"
+        ;;
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
+        ;;
+    status)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "atom_studio is running (pid $(cat "$PIDFILE"))"
+            exit 0
+        else
+            echo "atom_studio is not running"
+            exit 1
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 2
+        ;;
+esac
+
+exit 0

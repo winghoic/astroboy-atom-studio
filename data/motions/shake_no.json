@@ -1,0 +1,41 @@
+{
+  "id": "shake_no",
+  "name": "Shake Head No",
+  "name_yue": "擰頭唔係",
+  "description": "Gentle left-right head shake.",
+  "upper_body_only": true,
+  "keyframes": [
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -28.0
+      },
+      "note": "Turn left"
+    },
+    {
+      "duration_ms": 300,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 28.0
+      },
+      "note": "Turn right"
+    },
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -18.0
+      },
+      "note": "Turn left again"
+    },
+    {
+      "duration_ms": 260,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0
+      },
+      "note": "Center"
+    }
+  ]
+}
