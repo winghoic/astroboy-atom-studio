@@ -933,8 +933,9 @@ class ActuatorSession:
     - Auto-relaxes torque after idle period to prevent servo thermal throttling.
     """
 
-    # Order servos in symmetric Left/Right pairs so both arms launch together
-    PAIR_ORDER = [4, 7, 5, 8, 6, 9, 3, 2, 10, 15, 11, 16, 12, 17, 13, 18, 14, 19]
+    # Order servos bottom-up in symmetric Left/Right pairs (ankles -> knees -> hips -> arms -> head)
+    # so leg balance & base-of-support always stabilize first during standing/squatting motions
+    PAIR_ORDER = [13, 18, 12, 17, 11, 16, 14, 19, 10, 15, 4, 7, 5, 8, 6, 9, 3, 2]
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -2429,12 +2430,15 @@ class AtomStandaloneStudio:
         return {"pose": dict(self.pose), "warnings": warnings}
 
     def return_to_seated(self, duration_ms=650):
+        # If ATOM is currently standing in full-body mode, ALWAYS use the slow balanced 5-stage sit-down!
+        if not self.upper_body_only and self.posture == "standing":
+            return self.play_sit_down()
         seated = {
             j["name"]: float(j["seated_deg"])
             for j in self.joints
             if (not self.upper_body_only or j["region"] == "upper")
         }
-        res = self.interpolate_to(seated, duration_ms=duration_ms)
+        res = self.interpolate_to(seated, duration_ms=max(1000, int(duration_ms)))
         if not self.upper_body_only:
             self.posture = "seated"
             self.actuator.keep_standing_torque = False
@@ -2442,46 +2446,53 @@ class AtomStandaloneStudio:
             self.broadcast("safety")
         return res
 
-    def return_to_standing_neutral(self, duration_ms=1000):
+    def return_to_standing_neutral(self, duration_ms=2000):
         if self.upper_body_only:
             return self.return_to_seated(duration_ms=duration_ms)
         self.actuator.keep_standing_torque = True
         standing = {j["name"]: float(j["neutral_deg"]) for j in self.joints}
-        res = self.interpolate_to(standing, duration_ms=duration_ms)
+        res = self.interpolate_to(standing, duration_ms=max(2000, int(duration_ms)))
         self.posture = "standing"
         self.broadcast("safety")
         return res
 
-    def _play_posture_act(self, act_path, target_posture):
+    def _play_balanced_posture(self, stages, target_posture):
+        """
+        Execute a slow, multi-stage Center-of-Mass-balanced posture transition (Stand Up / Sit Down).
+        - Pre-enables torque on all 18 servos first so zero torque-enable delay staggers the legs.
+        - Moves in small ~25-32 deg increments over 2-3s per stage (~10-15 deg/sec) with arms forward
+          as a counterweight and net (ankle + knee + hip) kept ~ -5..-12 deg over the boots.
+        """
         self._touch_activity()
         if self.estop_active:
             raise RuntimeError("Emergency Stop is active. Clear E-Stop first.")
         if self.upper_body_only:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
-        if not os.path.exists(act_path):
-            raise RuntimeError("Factory posture file missing: " + act_path)
         self.stop_patrol()
         self.stop_factory_media()
-        timeline = self._parse_act_files([act_path], upper_body_only=False)
-        if not timeline:
-            raise RuntimeError("No keyframes found in " + act_path)
         # Hold leg torque throughout the entire posture transition
         self.actuator.keep_standing_torque = True
         with self._motion_lock:
-            n = len(timeline)
-            for idx in range(n):
+            if self._hw_enabled:
+                # Pre-enable torque on all 18 servos in one batch before moving any joint
+                try:
+                    self.actuator.set_torque(list(range(2, 20)), True, upper_body_only=False)
+                    time.sleep(0.25)
+                except Exception as exc:
+                    print("POSTURE_TORQUE_ERR:", exc, flush=True)
+            # Speed scaling: at 55% speed -> ~3s per stage; at 100% -> 2s per stage (never abrupt 1s!)
+            spd = max(0.45, min(1.0, float(self.speed_scale)))
+            for base_sec, settle_sec, hw_servos, ui_joints in stages:
                 if self.estop_active:
                     break
-                pose_t, servos, ui_joints = timeline[idx]
-                next_t = timeline[idx + 1][0] if idx + 1 < n else (pose_t + 1.0)
-                step_sec = max(1.0, min(3.0, next_t - pose_t))
+                step_sec = max(2, min(4, int(round(float(base_sec) / spd))))
                 self.pose.update(ui_joints)
                 self.broadcast("pose")
-                if self._hw_enabled and servos:
-                    hw_sec = self.actuator.move_servos(servos, duration_ms=int(round(step_sec * 1000)), upper_body_only=False)
-                    time.sleep(max(step_sec, float(hw_sec)))
+                if self._hw_enabled:
+                    hw_sec = self.actuator.move_servos(hw_servos, duration_ms=step_sec * 1000, upper_body_only=False)
+                    time.sleep(float(max(step_sec, hw_sec)) + float(settle_sec))
                 else:
-                    time.sleep(0.35)
+                    time.sleep(0.45)
         if not self.estop_active:
             self.posture = target_posture
             if target_posture == "seated":
@@ -2492,18 +2503,87 @@ class AtomStandaloneStudio:
             self.broadcast("safety")
         return {"ok": True, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
 
+    @staticmethod
+    def _posture_frame(hip_p, knee_p, ankle_p, ankle_r=0.0, arm_p=-25.0, arm_r=0.0, elbow_p=0.0, head_p=0.0):
+        # Build synchronized hardware servo angles (IDs 2..19) + matching UI joint mirror
+        hw = {
+            2: float(head_p),
+            3: 0.0,
+            4: float(arm_p),
+            5: float(-arm_r),
+            6: float(elbow_p),
+            7: float(arm_p),
+            8: float(arm_r),
+            9: float(-elbow_p),
+            10: 0.0,
+            11: float(hip_p),
+            12: float(knee_p),
+            13: float(ankle_p),
+            14: float(ankle_r),
+            15: 0.0,
+            16: float(hip_p),
+            17: float(knee_p),
+            18: float(ankle_p),
+            19: float(ankle_r),
+        }
+        ui = {
+            "head_pitch": round(-head_p, 1),
+            "head_yaw": 0.0,
+            "r_shoulder_pitch": round(-arm_p, 1),
+            "r_shoulder_roll": round(arm_r, 1),
+            "r_elbow_pitch": round(elbow_p, 1),
+            "l_shoulder_pitch": round(-arm_p, 1),
+            "l_shoulder_roll": round(arm_r, 1),
+            "l_elbow_pitch": round(elbow_p, 1),
+            "r_hip_roll": 0.0,
+            "r_hip_pitch": round(hip_p, 1),
+            "r_knee_pitch": round(knee_p, 1),
+            "r_ankle_pitch": round(ankle_p, 1),
+            "r_ankle_roll": round(ankle_r, 1),
+            "l_hip_roll": 0.0,
+            "l_hip_pitch": round(hip_p, 1),
+            "l_knee_pitch": round(knee_p, 1),
+            "l_ankle_pitch": round(ankle_p, 1),
+            "l_ankle_roll": round(ankle_r, 1),
+        }
+        return hw, ui
+
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 慢慢企起身啦！準備好全身跳舞！"
+        self.speech_caption = "🧍 慢慢企起身啦！保持平衡中..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "企起身 (m_standup_0000.act)"})
-        return self._play_posture_act(STANDUP_ACT_PATH, "standing")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "慢速平衡企起身 (5 階段)"})
+        # 5 CoM-balanced slow stages: arms forward as counterweight, net torso pitch -12 -> -12 -> -9 -> -5 -> 0 deg
+        stages = [
+            (2.0, 0.25) + self._posture_frame(-86.0, 134.0, -60.0, ankle_r=3.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=6.0),
+            (2.0, 0.25) + self._posture_frame(-68.0, 102.0, -46.0, ankle_r=2.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=5.0),
+            (2.0, 0.25) + self._posture_frame(-45.0,  68.0, -32.0, ankle_r=1.0, arm_p=-28.0, arm_r=5.0, elbow_p=8.0,  head_p=3.0),
+            (2.0, 0.25) + self._posture_frame(-22.0,  34.0, -17.0, ankle_r=0.0, arm_p=-14.0, arm_r=6.0, elbow_p=8.0,  head_p=0.0),
+            (2.0, 0.20) + self._posture_frame(  0.0,   0.0,   0.0, ankle_r=0.0, arm_p=  0.0, arm_r=8.0, elbow_p=10.0, head_p=0.0),
+        ]
+        res = self._play_balanced_posture(stages, "standing")
+        if not self.estop_active:
+            self.speech_caption = "🧍 企好啦！準備好全身跳舞！"
+            self.broadcast("expression")
+        return res
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 慢慢坐返低休息先！"
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "坐低 (m_sitdown_000.act)"})
-        return self._play_posture_act(SITDOWN_ACT_PATH, "seated")
+        self.speech_caption = "🪑 慢慢坐返低啦！保持平衡中..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "慢速平衡坐低 (5 階段)"})
+        # 5 CoM-balanced slow reverse stages from upright -> deep squat -> gentle seated rest
+        stages = [
+            (2.0, 0.25) + self._posture_frame(-22.0,  34.0, -17.0, ankle_r=0.0, arm_p=-22.0, arm_r=5.0, elbow_p=10.0, head_p=3.0),
+            (2.0, 0.25) + self._posture_frame(-45.0,  68.0, -32.0, ankle_r=1.0, arm_p=-32.0, arm_r=5.0, elbow_p=10.0, head_p=5.0),
+            (2.0, 0.25) + self._posture_frame(-68.0, 102.0, -46.0, ankle_r=2.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=6.0),
+            (2.0, 0.25) + self._posture_frame(-84.0, 130.0, -58.0, ankle_r=2.0, arm_p=-25.0, arm_r=6.0, elbow_p=12.0, head_p=4.0),
+            (2.0, 0.30) + self._posture_frame(-86.0, 135.0, -60.0, ankle_r=0.0, arm_p=  0.0, arm_r=10.0, elbow_p=15.0, head_p=0.0),
+        ]
+        res = self._play_balanced_posture(stages, "seated")
+        if not self.estop_active:
+            self.speech_caption = "🪑 坐好啦！休息一陣先！"
+            self.broadcast("expression")
+        return res
 
     def emergency_stop(self):
         self.estop_active = True
@@ -3012,6 +3092,24 @@ class AtomStandaloneStudio:
                     while idx + 1 < n and timeline[idx + 1][0] <= now_rel + 0.15:
                         idx += 1
                     pose_t, servos, ui_joints = timeline[idx]
+                    # Safety clamp when dancing in standing mode so stray seated-reset keyframes
+                    # inside factory .act files never suddenly drop ATOM's knees/hips mid-dance!
+                    if not use_upper_only and self.posture == "standing":
+                        safe_servos = {}
+                        for sid, deg in servos.items():
+                            if sid in (11, 16):      # Hip pitch: gentle standing sway only
+                                safe_servos[sid] = max(-30.0, min(12.0, deg))
+                            elif sid in (12, 17):    # Knee pitch: gentle bounce only
+                                safe_servos[sid] = max(0.0, min(50.0, deg))
+                            elif sid in (13, 18):    # Ankle pitch: keep feet flat & balanced
+                                safe_servos[sid] = max(-25.0, min(20.0, deg))
+                            elif sid in (10, 15):    # Hip roll: prevent tipping sideways
+                                safe_servos[sid] = max(-14.0, min(14.0, deg))
+                            elif sid in (14, 19):    # Ankle roll: keep soles planted
+                                safe_servos[sid] = max(-10.0, min(10.0, deg))
+                            else:
+                                safe_servos[sid] = deg
+                        servos = safe_servos
                     wait_s = pose_t - (time.time() - t0)
                     if wait_s > 0.05:
                         if self._media_stop.wait(min(wait_s, 1.0)):
