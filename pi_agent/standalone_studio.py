@@ -1109,8 +1109,9 @@ class ActuatorSession:
                 self.close()
 
     def move_servos(self, servo_angles, duration_ms=1000, upper_body_only=True):
-        # xmosStub sec? takes integer seconds (scanf %d), minimum 1s for smooth safe motion
-        sec_int = max(1, min(6, int(round(float(duration_ms) / 1000.0))))
+        # xmosStub `sec?` is in 10ms ticks (verified in ARM disassembly at 0x24058/0x2406c: raw uint16, 100 = 1.0s, 300 = 3.0s!)
+        ticks = max(20, min(600, int(round(float(duration_ms) / 10.0))))
+        sec_out = float(ticks) / 100.0
         with self._lock:
             self._ensure_open()
             self._drain(0.02)
@@ -1137,7 +1138,7 @@ class ActuatorSession:
                 cmds.append((sid, ang_tenth))
 
             if not cmds:
-                return sec_int
+                return sec_out
 
             # Batch-enable torque on any needed servos first
             if need_torque:
@@ -1151,9 +1152,9 @@ class ActuatorSession:
                     self._torque_ready.add(sid)
                 self._drain(0.02)
 
-            # Single-write batch drive so Left & Right arm servos launch in lockstep!
+            # Single-write batch drive so Left & Right servos launch in lockstep with exact 10ms-tick hardware interpolation!
             d_batch = "".join(
-                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, sec_int)
+                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, ticks)
                 for sid, ang_tenth in cmds
             ).encode("ascii")
             os.write(self._master, d_batch)
@@ -1166,15 +1167,15 @@ class ActuatorSession:
                 self._last_hw_angles[sid] = ang_tenth
             self._last_move_ts = time.time()
             self._schedule_auto_relax()
-            return sec_int
+            return sec_out
 
-    def drive_sync_batch(self, servo_angles, sec_int=2, enable_all_torque=True):
+    def drive_sync_batch(self, servo_angles, duration_sec=3.0, enable_all_torque=True):
         """
         Launch a tight, lockstep single-write batch of verified xmosStub Drive Option 0 commands
-        (1 -> 0 -> <id 2..19> -> <deg*10> -> <sec> -> 0) after enabling torque on all 18 servos.
-        Never skips targets based on cached angles, ensuring exact symmetric Left/Right leg motion.
+        (1 -> 0 -> <id 2..19> -> <deg*10> -> <10ms_ticks> -> 0) after enabling torque on all 18 servos.
+        Note: xmosStub `sec?` is in 10ms ticks (100 = 1.0s, 300 = 3.0s).
         """
-        sec_clean = max(1, min(6, int(sec_int)))
+        ticks = max(20, min(600, int(round(float(duration_sec) * 100.0))))
         with self._lock:
             self._ensure_open()
             self._drain(0.03)
@@ -1203,7 +1204,7 @@ class ActuatorSession:
                 return {"ok": True, "count": 0}
 
             d_batch = "".join(
-                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, sec_clean)
+                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, ticks)
                 for sid, ang_tenth in cmds
             ).encode("ascii")
             os.write(self._master, d_batch)
@@ -1215,7 +1216,7 @@ class ActuatorSession:
                 self._last_hw_angles[sid] = ang_tenth
             self._last_move_ts = time.time()
             self._schedule_auto_relax()
-            return {"ok": True, "count": len(cmds), "sec": sec_clean}
+            return {"ok": True, "count": len(cmds), "ticks_10ms": ticks, "sec": float(ticks) / 100.0}
 
     def drive_atomic_posture(self, sub_cmd, enable_torque=True):
         """
@@ -2936,13 +2937,13 @@ class AtomStandaloneStudio:
                     pass
             if not self.estop_active:
                 if self._hw_enabled:
-                    hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, sec_int=1, enable_all_torque=True)
+                    hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
                 self.pose.update(prep_ui)
                 self.broadcast("pose")
-                self._wait_interruptible(0.95)
+                self._wait_interruptible(0.85)
             if not self.estop_active:
                 if self._hw_enabled:
-                    hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, sec_int=int(duration_sec), enable_all_torque=False)
+                    hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
                 self.pose.update(leg_ui)
                 self.broadcast("pose")
                 self._wait_interruptible(float(duration_sec) + 0.35)
