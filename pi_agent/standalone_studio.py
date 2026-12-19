@@ -3179,15 +3179,30 @@ class AtomStandaloneStudio:
                 pass
             time.sleep(0.15)
 
-    def _trim_standing_balance(self, max_passes=2):
+    def _trim_standing_balance(self, max_passes=3, tol_deg=0.6):
         """
-        Closed-loop IMU pitch balance trim while standing upright.
-        Fixes cumulative +2..3 deg/cycle pitch drift across repeated Stand Up / Sit Down cycles:
+        Closed-loop IMU pitch micro-settle & balance trim after Stand Up.
+        Always performs a gentle upper-body/roll centering settle and up to `max_passes`
+        tiny symmetric Ankle Pitch (IDs 13/18) micro-adjustments until |pitch_fwd_deg| <= tol_deg:
           - Verified sign: +pitch_fwd_deg (leaning forward) -> increase Ankle Pitch (+deg) to lean back toward 0 deg;
                            -pitch_fwd_deg (leaning backward) -> decrease Ankle Pitch (-deg) to lean forward toward 0 deg.
         """
-        if not self._hw_enabled or self.estop_active:
+        if not self._hw_enabled or self.estop_active or self._fall_triggered:
             return {"trimmed": False}
+        # Step A: Gentle arm & lateral-roll centering micro-settle so upper body & red soles sit square
+        try:
+            settle_hw = {
+                4: 0.0, 7: 0.0,       # Shoulders centered
+                5: -10.0, 8: 10.0,    # Arms resting naturally at sides
+                6: 15.0, 9: -15.0,    # Elbows gently relaxed
+                10: 0.0, 15: 0.0,     # Hip rolls level
+                14: 0.0, 19: 0.0,     # Ankle rolls flat
+            }
+            self.actuator.drive_sync_batch(settle_hw, duration_sec=0.40, enable_all_torque=False)
+            self._wait_interruptible(0.45)
+        except Exception:
+            pass
+
         bal = self.actuator.wait_until_stable(timeout=1.2, gyro_thresh=5.5)
         if not bal.get("available") or bal.get("is_fallen_or_tilted"):
             return {"trimmed": False, "balance": bal}
@@ -3197,14 +3212,14 @@ class AtomStandaloneStudio:
             cur_ankle = 0.0
         applied = 0
         for _ in range(max_passes):
-            if self.estop_active:
+            if self.estop_active or self._fall_triggered:
                 break
             pitch = bal.get("pitch_fwd_deg", 0.0)
-            if abs(pitch) <= 1.2 or abs(pitch) > 10.0:
+            if abs(pitch) <= float(tol_deg) or abs(pitch) > 10.0:
                 break
-            # Gentle proportional correction clamped safely to +/-4.5 deg
-            new_ankle = max(-4.5, min(4.5, round(cur_ankle + 0.55 * pitch, 1)))
-            if abs(new_ankle - cur_ankle) < 0.3:
+            # Gentle proportional micro-adjustment clamped safely to +/-4.5 deg
+            new_ankle = max(-4.5, min(4.5, round(cur_ankle + 0.60 * pitch, 1)))
+            if abs(new_ankle - cur_ankle) < 0.2:
                 break
             self.actuator.drive_sync_batch({13: new_ankle, 18: new_ankle}, duration_sec=0.45, enable_all_torque=False)
             cur_ankle = new_ankle
@@ -3212,18 +3227,22 @@ class AtomStandaloneStudio:
             self.pose["l_ankle_pitch"] = cur_ankle
             self.pose["r_ankle_pitch"] = cur_ankle
             self.broadcast("pose")
-            self._wait_interruptible(0.65)
+            self._wait_interruptible(0.60)
             bal = self.actuator.wait_until_stable(timeout=0.9, gyro_thresh=5.5)
             if not bal.get("available") or bal.get("is_fallen_or_tilted"):
                 break
-        if applied > 0:
-            self.broadcast("terminal_log", {
-                "role": "exec",
-                "prefix": "[BALANCE]",
-                "text": "平衡自動微調：Pitch {0:+.1f}° → {1:+.1f}° (腳踝補償 {2:+.1f}°)".format(
-                    start_pitch, bal.get("pitch_fwd_deg", 0.0), cur_ankle
-                ),
-            })
+        self.broadcast("terminal_log", {
+            "role": "exec",
+            "prefix": "[BALANCE]",
+            "text": "企立平衡微調完成：Pitch {0:+.1f}° → {1:+.1f}° · Roll {2:+.1f}° · 腳踝補償 {3:+.1f}° · 壓力 L:{4:.0f}/R:{5:.0f}".format(
+                start_pitch,
+                bal.get("pitch_fwd_deg", 0.0),
+                bal.get("roll_deg", 0.0),
+                cur_ankle,
+                bal.get("left_force", 0.0),
+                bal.get("right_force", 0.0),
+            ),
+        })
         return {
             "trimmed": applied > 0,
             "passes": applied,
@@ -3232,6 +3251,40 @@ class AtomStandaloneStudio:
             "ankle_deg": cur_ankle,
             "balance": bal,
         }
+
+    def _settle_seated_balance(self, hip_deg, knee_deg, ankle_deg):
+        """
+        Gentle post-Sit-Down micro-settle before cutting Torque OFF:
+        Eases pelvis & both red boots cleanly into natural equilibrium (-88/+135.5/-61),
+        squares hip/ankle rolls, and relaxes arms to neutral so the next Stand Up starts centered.
+        """
+        if not self._hw_enabled or self.estop_active or self._fall_triggered:
+            return {"settled": False}
+        settle_hw = {
+            4: 0.0, 7: 0.0,
+            5: -10.0, 8: 10.0,
+            6: 15.0, 9: -15.0,
+            10: 0.0, 15: 0.0,
+            14: 0.0, 19: 0.0,
+            11: float(hip_deg),   16: float(hip_deg),
+            12: float(knee_deg),  17: float(knee_deg),
+            13: float(ankle_deg), 18: float(ankle_deg),
+        }
+        try:
+            self.actuator.drive_sync_batch(settle_hw, duration_sec=0.55, enable_all_torque=False)
+            self._wait_interruptible(0.70)
+        except Exception:
+            pass
+        bal = self.actuator.wait_until_stable(timeout=0.9, gyro_thresh=5.5)
+        if bal.get("available"):
+            self.broadcast("terminal_log", {
+                "role": "exec",
+                "prefix": "[BALANCE]",
+                "text": "坐姿平衡微調完成：Pitch {0:+.1f}° · Roll {1:+.1f}° · 已準備放鬆摩打".format(
+                    bal.get("pitch_fwd_deg", 0.0), bal.get("roll_deg", 0.0)
+                ),
+            })
+        return {"settled": True, "balance": bal}
 
     def _run_flatfoot_posture(self, hip_deg, knee_deg, ankle_deg, duration_sec, target_posture):
         """
@@ -3328,15 +3381,20 @@ class AtomStandaloneStudio:
                 prep_hw[int(spec["servo_id"])] = round(self._to_robot_angle(jname, ui_val), 1)
 
         # Step 2: Symmetric 6-servo continuous pitch trajectory (IDs 11/16 hip, 12/17 knee, 13/18 ankle)
+        # For Sit Down, land 2 deg above natural rest first, then gently micro-settle into exact seated pocket!
+        main_hip = (float(hip_deg) + 2.0) if target_posture == "seated" else float(hip_deg)
+        main_knee = (float(knee_deg) - 2.0) if target_posture == "seated" else float(knee_deg)
+        main_ankle = (float(ankle_deg) + 1.5) if target_posture == "seated" else float(ankle_deg)
+        main_dur = max(2.5, float(duration_sec) - 0.2) if target_posture == "seated" else float(duration_sec)
         leg_ui = {
-            "l_hip_pitch": float(hip_deg), "r_hip_pitch": float(hip_deg),
-            "l_knee_pitch": float(knee_deg), "r_knee_pitch": float(knee_deg),
-            "l_ankle_pitch": float(ankle_deg), "r_ankle_pitch": float(ankle_deg),
+            "l_hip_pitch": main_hip, "r_hip_pitch": main_hip,
+            "l_knee_pitch": main_knee, "r_knee_pitch": main_knee,
+            "l_ankle_pitch": main_ankle, "r_ankle_pitch": main_ankle,
         }
         leg_hw = {
-            11: float(hip_deg),   16: float(hip_deg),
-            12: float(knee_deg),  17: float(knee_deg),
-            13: float(ankle_deg), 18: float(ankle_deg),
+            11: main_hip,   16: main_hip,
+            12: main_knee,  17: main_knee,
+            13: main_ankle, 18: main_ankle,
         }
 
         hw_res = {"pre_balance": pre_bal}
@@ -3368,11 +3426,13 @@ class AtomStandaloneStudio:
                         hw_res["pre_sit_trim"] = self._trim_standing_balance(max_passes=1)
                 if not self.estop_active and not self._fall_triggered:
                     if self._hw_enabled:
-                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
+                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=main_dur, enable_all_torque=False)
                     self.pose.update(leg_ui)
                     self.broadcast("pose")
-                    self._wait_interruptible(float(duration_sec) + 0.35)
+                    self._wait_interruptible(main_dur + 0.25)
                 if not self.estop_active and not self._fall_triggered and target_posture == "seated":
+                    # Gentle post-Sit-Down micro-settle into exact natural seated balance before releasing torque!
+                    hw_res["post_sit_settle"] = self._settle_seated_balance(hip_deg, knee_deg, ankle_deg)
                     self.actuator.keep_standing_torque = False
                     # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates 12s stall buzz & EMI!
                     if self._hw_enabled:
@@ -3381,9 +3441,9 @@ class AtomStandaloneStudio:
                         except Exception:
                             pass
                 elif not self.estop_active and not self._fall_triggered and target_posture == "standing":
-                    # Active closed-loop balance trim after Stand Up -> cancels cumulative pitch drift across cycles!
+                    # Active closed-loop balance micro-settle after Stand Up -> cancels cumulative pitch drift across cycles!
                     self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
-                    hw_res["post_stand_trim"] = self._trim_standing_balance(max_passes=2)
+                    hw_res["post_stand_trim"] = self._trim_standing_balance(max_passes=3, tol_deg=0.6)
 
             if not self.estop_active and not self._fall_triggered:
                 self.posture = target_posture
