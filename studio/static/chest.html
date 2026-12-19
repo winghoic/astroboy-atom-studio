@@ -214,42 +214,42 @@
     <div id="clockView" class="view-panel clock-view" title="Tap anywhere to open Touch Menu">
       <div class="clock-time"><span id="clockHM">--:--</span><span id="clockS" class="clock-sec">--</span></div>
       <div id="clockDate" class="clock-date">Loading...</div>
-      <div id="clockMood" class="clock-mood">👂 隨時叫「小飛俠」· 輕觸開啟選單</div>
+      <div id="clockMood" class="clock-mood">♪ 隨時叫「小飛俠」· 輕觸開啟選單</div>
     </div>
 
     <!-- 2. INTERACTIVE TOUCH MENU -->
     <div id="menuView" class="view-panel menu-view">
       <div class="touch-grid">
         <button class="touch-tile" data-act="listen">
-          <span class="touch-ico">🎙️</span>
+          <span class="touch-ico">●</span>
           <span class="touch-lbl">講廣東話</span>
         </button>
         <button class="touch-tile" data-act="vision">
-          <span class="touch-ico">👁️</span>
+          <span class="touch-ico">◉</span>
           <span class="touch-lbl">睇下前面</span>
         </button>
         <button class="touch-tile" data-act="dance">
-          <span class="touch-ico">💃</span>
+          <span class="touch-ico">♫</span>
           <span class="touch-lbl">跳阿童木舞</span>
         </button>
         <button class="touch-tile" data-act="video">
-          <span class="touch-ico">📺</span>
+          <span class="touch-ico">▶</span>
           <span class="touch-lbl">播卡通片</span>
         </button>
         <button class="touch-tile" data-act="cycle_eye">
-          <span class="touch-ico">💡</span>
+          <span class="touch-ico">★</span>
           <span class="touch-lbl" id="tileEyeLbl">換眼燈色</span>
         </button>
         <button class="touch-tile danger" data-act="stop">
-          <span class="touch-ico">⏹</span>
+          <span class="touch-ico">■</span>
           <span class="touch-lbl">全部停止</span>
         </button>
       </div>
       <div class="menu-subrow">
-        <button id="btnTouchWeather" class="sub-pill" data-act="weather">🌤️ 天氣</button>
-        <button id="btnTouchNews"    class="sub-pill" data-act="news">📰 新聞</button>
-        <button id="btnTouchPose"    class="sub-pill" data-act="atom_pose">🦸 甫士</button>
-        <button id="btnTouchArm"     class="sub-pill" data-act="toggle_armed">🚨 監控</button>
+        <button id="btnTouchWeather" class="sub-pill" data-act="weather">☀ 天氣</button>
+        <button id="btnTouchNews"    class="sub-pill" data-act="news">▤ 新聞</button>
+        <button id="btnTouchPose"    class="sub-pill" data-act="atom_pose">★ 甫士</button>
+        <button id="btnTouchArm"     class="sub-pill" data-act="toggle_armed">▲ 監控</button>
       </div>
     </div>
 
@@ -269,36 +269,36 @@
     <div id="healthView" class="view-panel health-view">
       <div class="health-grid">
         <div class="h-card">
-          <div class="h-lbl">🔋 電池 / 電源</div>
+          <div class="h-lbl">⚡ 電池 / 電源</div>
           <div id="hBatVal" class="h-val">--</div>
           <div id="hBatSub" class="h-sub">Checking...</div>
         </div>
         <div class="h-card">
-          <div class="h-lbl">🌡️ CPU 溫度</div>
+          <div class="h-lbl">CPU 溫度</div>
           <div id="hCpuVal" class="h-val">--</div>
           <div id="hCpuSub" class="h-sub">RAM: --</div>
         </div>
         <div class="h-card">
-          <div class="h-lbl">⚙️ 關節溫度</div>
+          <div class="h-lbl">⚙ 關節溫度</div>
           <div id="hServoVal" class="h-val">--</div>
           <div id="hServoSub" class="h-sub">Upper-Body Lock</div>
         </div>
         <div class="h-card" style="cursor:pointer;" id="hFanCard" data-act="toggle_fan">
-          <div class="h-lbl">🌀 散熱風扇 (輕觸開關)</div>
+          <div class="h-lbl">✦ 散熱風扇 (輕觸開關)</div>
           <div id="hFanVal" class="h-val">OFF</div>
           <div id="hFanSub" class="h-sub">Mode: AUTO</div>
         </div>
       </div>
       <div class="menu-subrow">
-        <button id="btnTouchHF" class="sub-pill on" data-act="toggle_handsfree">👂 免提: ON</button>
-        <button class="sub-pill" data-act="diagnose">🩺 自我檢查</button>
-        <button class="sub-pill" data-act="refresh_health">🔄 更新</button>
+        <button id="btnTouchHF" class="sub-pill on" data-act="toggle_handsfree">♪ 免提: ON</button>
+        <button class="sub-pill" data-act="diagnose">✚ 自我檢查</button>
+        <button class="sub-pill" data-act="refresh_health">↻ 更新</button>
       </div>
     </div>
 
     <div class="hud-bottom">
       <span id="connState">● ONLINE</span>
-      <span id="hudHealthMini">🔋 -- · 🌡️ --</span>
+      <span id="hudHealthMini">BAT -- · CPU --</span>
       <span id="exprState">NEUTRAL</span>
     </div>
   </div>
@@ -406,7 +406,7 @@
         var cpuTxt = (h.cpu_temp_c !== null && h.cpu_temp_c !== undefined) ? (h.cpu_temp_c + "°C") : "--";
         var srvTxt = (h.servo_max_temp_c !== null && h.servo_max_temp_c !== undefined) ? (h.servo_max_temp_c + "°C") : "--";
 
-        document.getElementById("hudHealthMini").textContent = "🔋 " + batTxt + " · 🌡️ " + cpuTxt;
+        document.getElementById("hudHealthMini").textContent = "BAT " + batTxt + " · CPU " + cpuTxt;
         var bEl = document.getElementById("hBatVal");
         bEl.textContent = batTxt;
         bEl.className = "h-val" + (h.battery_pct !== null && h.battery_pct <= 20 ? " hot" : " ok");
@@ -426,7 +426,7 @@
         document.getElementById("hServoSub").textContent = "Updated " + (h.updated_at || "--");
 
         var fEl = document.getElementById("hFanVal");
-        fEl.textContent = h.fan_on ? "ON 🌀" : "OFF";
+        fEl.textContent = h.fan_on ? "ON ✦" : "OFF";
         fEl.className = "h-val" + (h.fan_on ? " ok" : "");
         document.getElementById("hFanSub").textContent = "Mode: " + String(h.fan_mode || "auto").toUpperCase();
       }
@@ -438,7 +438,7 @@
         document.getElementById("statusDot").className = "pulse-dot" + (armed ? " armed" : "");
         var aBtn = document.getElementById("btnTouchArm");
         if (aBtn) {
-          aBtn.textContent = armed ? "🚨 監控: ON" : "🚨 監控: OFF";
+          aBtn.textContent = armed ? "▲ 監控:ON" : "▲ 監控";
           aBtn.className = "sub-pill" + (armed ? " warn" : "");
         }
         var pBtn = document.getElementById("btnTouchPrivacy");
@@ -454,18 +454,18 @@
         hf = hf || {};
         wk = wk || {};
         if (hfb && typeof hf.enabled !== "undefined") {
-          hfb.textContent = hf.enabled ? "👂 免提小飛俠: ON" : "🔇 免提小飛俠: OFF";
+          hfb.textContent = hf.enabled ? "♪ 免提: ON" : "× 免提: OFF";
           hfb.className = "sub-pill" + (hf.enabled ? " on" : "");
         }
         if (mood) {
           if (hf.state === "hearing") {
-            mood.textContent = "🎙️ 聽緊你講廣東話...";
+            mood.textContent = "● 聽緊你講廣東話...";
           } else if (hf.state === "transcribing") {
-            mood.textContent = "🧠 識別廣東話中...";
+            mood.textContent = "… 識別廣東話中...";
           } else if (wk.is_awake) {
             mood.textContent = "⚡ 已喚醒 · 請直接講指令";
           } else if (hf.enabled) {
-            mood.textContent = "👂 隨時叫「" + (wk.wake_word || "小飛俠") + "」· 輕觸開啟選單";
+            mood.textContent = "♪ 隨時叫「" + (wk.wake_word || "小飛俠") + "」· 輕觸開啟選單";
           } else {
             mood.textContent = "輕觸螢幕開啟選單 · 叫「" + (wk.wake_word || "小飛俠") + "」";
           }

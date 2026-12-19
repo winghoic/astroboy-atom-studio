@@ -92,7 +92,9 @@ def fix_st7789v_color_mode():
             gpio_set(PIN_CE0)
             gpio_set(PIN_DC)
 
-        # Exit 8-color Idle Mode and enforce normal full-color display
+        # Wake panel if asleep, exit 8-color Idle Mode, and enforce normal full-color display
+        send_cmd(0x11)  # SLPOUT
+        time.sleep(0.02)
         send_cmd(0x38)  # IDMOFF
         send_cmd(0x13)  # NORON
         send_cmd(0x29)  # DISPON

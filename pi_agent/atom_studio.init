@@ -20,15 +20,28 @@ export LD_LIBRARY_PATH=/usr/local/lib:/home/share/palro/lib:/usr/palro/lib:$LD_L
 
 launch_chest_ui() {
     (
+        # 1. Wait for ATOM Studio HTTP server
         i=0
-        while [ $i -lt 30 ]; do
+        while [ $i -lt 45 ]; do
             if curl -fsS http://127.0.0.1:8080/chest >/dev/null 2>&1; then
                 break
             fi
             sleep 1
             i=$((i + 1))
         done
-        # Permanently disable Firefox popups, telemetry banner, session restore, and ALL toolbars (true 320x240 kiosk!)
+
+        # 2. Wait for Xorg :0 to be completely ready on cold boot
+        export DISPLAY=:0
+        j=0
+        while [ $j -lt 45 ]; do
+            if xset q >/dev/null 2>&1; then
+                break
+            fi
+            sleep 1
+            j=$((j + 1))
+        done
+
+        # 3. Permanently disable Firefox popups, telemetry banner, session restore, and ALL toolbars (true 320x240 kiosk!)
         for prof in /root/.mozilla/firefox/*.default; do
             if [ -d "$prof" ]; then
                 cat > "$prof/user.js" << 'EOF'
@@ -63,16 +76,29 @@ EOF
                 rm -f "$prof/sessionstore.js" "$prof/sessionstore.bak" "$prof/sessionCheckpoints.json" "$prof/sessionstore-backups/"* >/dev/null 2>&1 || true
             fi
         done
-        export DISPLAY=:0
+
+        # 4. Ensure chest LCD backlight ON, unblank fb1, disable Xorg screensaver/DPMS
+        /usr/local/bin/gpio -g mode 22 out >/dev/null 2>&1 || true
+        /usr/local/bin/gpio -g write 22 1 >/dev/null 2>&1 || true
         echo 0 > /sys/class/graphics/fb1/blank 2>/dev/null || true
         echo 1 > /sys/class/gpio/gpio22/value 2>/dev/null || true
-        /usr/bin/python3 /opt/atom_studio/fix_lcd_idmoff.py >/dev/null 2>&1 || true
         xset s off >/dev/null 2>&1 || true
         xset -dpms >/dev/null 2>&1 || true
         xset s noblank >/dev/null 2>&1 || true
+
+        # 5. Launch Firefox cleanly on DISPLAY=:0 and verify it stays alive
         killall firefox >/dev/null 2>&1 || true
         sleep 1
         nohup /usr/bin/firefox --new-window http://127.0.0.1:8080/chest </dev/null >/dev/null 2>&1 &
+        sleep 6
+        if ! pidof firefox >/dev/null 2>&1; then
+            nohup /usr/bin/firefox --new-window http://127.0.0.1:8080/chest </dev/null >/dev/null 2>&1 &
+            sleep 6
+        fi
+
+        # 6. Apply ST7789V full-color IDMOFF + DISPON after Firefox has painted
+        /usr/bin/python3 /opt/atom_studio/fix_lcd_idmoff.py >/dev/null 2>&1 || true
+        xset s off -dpms s noblank >/dev/null 2>&1 || true
     ) &
 }
 
