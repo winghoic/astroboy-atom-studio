@@ -22,7 +22,6 @@ import hashlib
 import hmac
 import io
 import json
-import math
 import mimetypes
 import os
 import pty
@@ -1170,99 +1169,6 @@ class ActuatorSession:
             self._schedule_auto_relax()
             return sec_out
 
-    def read_balance_sensors(self, ensure_fresh=True):
-        """
-        Read live IMU (3-axis accel + gyro) and 8-channel foot pressure sensors from /dev/shm/xmos.stat.
-        Verified live on ATOM hardware:
-          - Standing upright: az ~ -9.85, pitch_fwd_deg ~ -3..+4 deg, roll_deg ~ -3..+3 deg, force L/R ~ 90..99
-          - Seated cleanly:   az ~ -9.57, pitch_fwd_deg ~ +14.8 deg (torso slightly forward), roll ~ 0 deg
-          - Fallen / tilted:  az > -7.8 or |roll| > 14 deg or pitch_fwd < -14 / > 28 deg
-          - Picked up:        left_force < 10 and right_force < 10
-        """
-        path = "/dev/shm/xmos.stat"
-        if ensure_fresh:
-            try:
-                stale = (not os.path.exists(path)) or ((time.time() - os.path.getmtime(path)) > 1.5)
-                if stale:
-                    with self._lock:
-                        self._ensure_open()
-                    time.sleep(0.35)
-            except Exception:
-                pass
-        if not os.path.exists(path):
-            return {"available": False}
-        try:
-            age = time.time() - os.path.getmtime(path)
-            sz = os.path.getsize(path)
-            with open(path, "rb") as f:
-                if sz > 6144:
-                    f.seek(sz - 6144)
-                raw = f.read().decode("ascii", "replace")
-            lines = raw.splitlines()
-            ax = ay = az = None
-            gx = gy = gz = None
-            left_f = right_f = None
-            for ln in reversed(lines):
-                s = ln.strip()
-                if ax is None and s.startswith("accel "):
-                    p = s.split()
-                    if len(p) >= 4:
-                        ax, ay, az = float(p[1]), float(p[2]), float(p[3])
-                elif gx is None and s.startswith("gyro "):
-                    p = s.split()
-                    if len(p) >= 4:
-                        gx, gy, gz = float(p[1]), float(p[2]), float(p[3])
-                elif left_f is None and s.startswith("force "):
-                    p = s.split()
-                    if len(p) >= 10:
-                        left_f = sum(float(x) for x in p[1:5])
-                        right_f = sum(float(x) for x in p[6:10])
-                if ax is not None and gx is not None and left_f is not None:
-                    break
-            if ax is None or az is None:
-                return {"available": False}
-            # Sign verified from ATOM live data: +ax = forward lean (seated +14.8 deg), -ax = backward lean (back fall -9.8 m/s2)
-            pitch_fwd_deg = math.degrees(math.atan2(ax, max(0.1, -az)))
-            roll_deg = math.degrees(math.atan2(ay, max(0.1, -az)))
-            gyro_max = max(abs(gx or 0.0), abs(gy or 0.0), abs(gz or 0.0))
-            is_fallen = (az > -7.8) or (abs(roll_deg) > 14.0) or (pitch_fwd_deg < -14.0) or (pitch_fwd_deg > 28.0)
-            if is_fallen:
-                actual_posture = "fallen"
-            elif pitch_fwd_deg >= 10.0:
-                actual_posture = "seated"
-            elif pitch_fwd_deg <= 7.0:
-                actual_posture = "standing"
-            else:
-                actual_posture = "transition"
-            return {
-                "available": True,
-                "age_sec": round(age, 2),
-                "ax": round(ax, 3), "ay": round(ay, 3), "az": round(az, 3),
-                "pitch_fwd_deg": round(pitch_fwd_deg, 1),
-                "roll_deg": round(roll_deg, 1),
-                "gyro_max": round(gyro_max, 1),
-                "left_force": round(left_f or 0.0, 1),
-                "right_force": round(right_f or 0.0, 1),
-                "feet_on_floor": bool((left_f or 0.0) >= 10.0 and (right_f or 0.0) >= 10.0),
-                "is_fallen_or_tilted": bool(is_fallen),
-                "actual_posture": actual_posture,
-            }
-        except Exception:
-            return {"available": False}
-
-    def wait_until_stable(self, timeout=1.5, gyro_thresh=6.0):
-        """Wait briefly for any residual rocking from the previous action to settle before launching leg motion."""
-        t0 = time.time()
-        last = self.read_balance_sensors(ensure_fresh=True)
-        while time.time() - t0 < timeout:
-            if not last.get("available"):
-                break
-            if last.get("gyro_max", 0.0) < gyro_thresh:
-                return last
-            time.sleep(0.18)
-            last = self.read_balance_sensors(ensure_fresh=False)
-        return last
-
     def drive_sync_batch(self, servo_angles, duration_sec=3.0, enable_all_torque=True):
         """
         Launch a tight, lockstep single-write batch of verified xmosStub Drive Option 0 commands
@@ -1732,12 +1638,6 @@ class AtomStandaloneStudio:
         self._eye_auto_off = False
         self.eye_led = {"on": True, "r": 100, "g": 100, "b": 100, "hex": "#ffffff", "mode": "solid", "preset": "white"}
 
-        # Active Fall-Protection Watchdog (IMU + foot-pressure monitor while standing)
-        self._fall_guard_enabled = True
-        self._fall_triggered = False
-        self._posture_transitioning = False
-        self._last_fall_event = None
-
         # WebSocket subscribers
         self._ws_lock = threading.Lock()
         self.sockets = set()
@@ -1748,9 +1648,6 @@ class AtomStandaloneStudio:
 
         # Start background battery / CPU / servo thermal health monitor
         self._start_health_monitor()
-
-        # Start Active Fall-Protection Watchdog (auto-tuck on backward tip + instant Torque OFF + Cantonese alert)
-        self._start_fall_watchdog()
 
         # Start always-on Cantonese wake-word listener if enabled
         if self._hf_enabled:
@@ -1814,9 +1711,6 @@ class AtomStandaloneStudio:
             "locked_region": "lower" if self.upper_body_only else None,
             "posture": self.posture,
             "standing_torque_held": bool(self.actuator.keep_standing_torque),
-            "fall_guard_enabled": bool(self._fall_guard_enabled),
-            "fall_triggered": bool(self._fall_triggered),
-            "last_fall_event": self._last_fall_event,
         }
 
     def driver_status(self):
@@ -2945,7 +2839,6 @@ class AtomStandaloneStudio:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
         self.stop_patrol()
         self.stop_factory_media()
-        self._fall_triggered = False
         self.actuator.keep_standing_torque = True
         stage_results = []
         with self._motion_lock:
@@ -2989,313 +2882,15 @@ class AtomStandaloneStudio:
             "safety": self.safety_status(),
         }
 
-    def _start_fall_watchdog(self):
-        if not self._hw_enabled:
-            return
-        t = threading.Thread(target=self._fall_watchdog_loop, daemon=True)
-        t.start()
-
-    def _speak_fall_alert_async(self, text):
-        def _worker():
-            try:
-                tts = self.synthesize_tts(text, speak_on_robot=True)
-                self.broadcast("speak", {"text": text, "lang": "zh-HK", "audio": tts})
-            except Exception:
-                pass
-        threading.Thread(target=_worker, daemon=True).start()
-
-    def _handle_fall_detected(self, bal, direction):
-        self._fall_triggered = True
-        self.actuator.keep_standing_torque = False
-        self.stop_patrol()
-        self.stop_factory_media()
-        pitch = bal.get("pitch_fwd_deg", 0.0)
-        roll = bal.get("roll_deg", 0.0)
-        az = bal.get("az", -9.8)
-
-        # Protective action based on Kodansha SystemMotion (taoreru_ushiro_standup / taoreru_mae_standup)
-        if direction == "backward" and az <= -4.5:
-            # Backward tip: quickly swing arms forward & tuck legs toward seated to cushion landing, then Torque OFF!
-            try:
-                tuck_hw = {
-                    4: -110.0, 7: -110.0, 6: 35.0, 9: -35.0,
-                    11: -55.0, 16: -55.0, 12: 80.0, 17: 80.0, 13: -38.0, 18: -38.0,
-                }
-                self.actuator.drive_sync_batch(tuck_hw, duration_sec=0.35, enable_all_torque=False)
-                time.sleep(0.42)
-            except Exception:
-                pass
-            try:
-                self.actuator.set_torque([], False, upper_body_only=False)
-            except Exception:
-                pass
-            alert_yue = "哎呀！我向後傾呀！已經自動收腳緩衝同關閉摩打保護齒輪，請幫手扶好我啦！"
-            self.set_eye_light(preset="red", on=True, mode="blink")
-        elif direction == "forward" and az <= -4.5:
-            # Forward tip: guard chest screen with arms, then immediately cut Torque OFF!
-            try:
-                guard_hw = {4: -115.0, 7: -115.0, 6: 35.0, 9: -35.0}
-                self.actuator.drive_sync_batch(guard_hw, duration_sec=0.30, enable_all_torque=False)
-                time.sleep(0.35)
-            except Exception:
-                pass
-            try:
-                self.actuator.set_torque([], False, upper_body_only=False)
-            except Exception:
-                pass
-            alert_yue = "哎呀！我向前跌呀！已經即刻舉手護胸同關閉摩打保護齒輪，快啲扶起我啦！"
-            self.set_eye_light(preset="red", on=True, mode="blink")
-        elif direction == "lifted":
-            # Gently picked up off the table while standing -> immediately relax torque so legs don't fight in mid-air
-            try:
-                self.actuator.set_torque([], False, upper_body_only=False)
-            except Exception:
-                pass
-            alert_yue = "喂！你抱起咗我呀？已經幫你放鬆晒啲摩打啦！"
-            self.set_eye_light(preset="yellow", on=True, mode="solid")
-        else:
-            # Sideways tip or already fallen -> instant Torque OFF to prevent gear stripping
-            try:
-                self.actuator.set_torque([], False, upper_body_only=False)
-            except Exception:
-                pass
-            alert_yue = "哎呀！我跌親呀！已經即刻關閉摩打保護齒輪，快啲扶起我啦！"
-            self.set_eye_light(preset="red", on=True, mode="blink")
-
-        self.posture = "seated"
-        self.expression = "thinking"
-        self.speech_caption = alert_yue
-        self._last_fall_event = {
-            "at": _hk_now().strftime("%H:%M:%S"),
-            "direction": direction,
-            "pitch_fwd_deg": pitch,
-            "roll_deg": roll,
-            "az": az,
-        }
-        self.broadcast("terminal_log", {
-            "role": "sys",
-            "prefix": "[FALL-GUARD]",
-            "text": "🛡️ 跌倒保護觸發 ({0} | Pitch {1:+.1f}°, Roll {2:+.1f}°, az={3:.2f}) → 已關閉摩打！".format(
-                direction, pitch, roll, az
-            ),
-        })
-        self.broadcast("safety")
-        self.broadcast("expression")
-        self._speak_fall_alert_async(alert_yue)
-
-    def _fall_watchdog_loop(self):
-        tip_streak = 0
-        lift_streak = 0
-        stable_streak = 0
-        while True:
-            try:
-                armed = (
-                    self._fall_guard_enabled
-                    and self._hw_enabled
-                    and (not self.estop_active)
-                    and (not self.upper_body_only)
-                    and (self.posture == "standing" or self.actuator.keep_standing_torque)
-                )
-                if not armed and not self._fall_triggered:
-                    tip_streak = 0
-                    lift_streak = 0
-                    time.sleep(0.8)
-                    continue
-
-                bal = self.actuator.read_balance_sensors(ensure_fresh=False)
-                if not bal.get("available") or bal.get("age_sec", 99.0) > 1.5:
-                    time.sleep(0.25)
-                    continue
-
-                # Auto-rearm once user sets ATOM safely upright/seated and still for ~2s
-                if self._fall_triggered:
-                    if (not bal.get("is_fallen_or_tilted")) and bal.get("gyro_max", 99.0) < 4.0:
-                        stable_streak += 1
-                        if stable_streak >= 8:
-                            self._fall_triggered = False
-                            stable_streak = 0
-                    else:
-                        stable_streak = 0
-                    time.sleep(0.25)
-                    continue
-
-                az = bal.get("az", -9.8)
-                pitch = bal.get("pitch_fwd_deg", 0.0)
-                roll = bal.get("roll_deg", 0.0)
-                l_f = bal.get("left_force", 50.0)
-                r_f = bal.get("right_force", 50.0)
-
-                # 1. Instant trigger on severe unmistakable fall (even during posture transitions)
-                if az > -7.2 or abs(roll) > 18.0 or pitch < -18.0 or pitch > 28.0:
-                    if pitch < -15.0 and az <= -4.5:
-                        direction = "backward"
-                    elif pitch > 18.0 and az <= -4.5:
-                        direction = "forward"
-                    elif abs(roll) > 18.0 and az <= -4.5:
-                        direction = "sideways"
-                    else:
-                        direction = "fallen"
-                    self._handle_fall_detected(bal, direction)
-                    tip_streak = 0
-                    lift_streak = 0
-                    time.sleep(0.5)
-                    continue
-
-                # 2. Early tip / pickup detection while standing idle (debounced to prevent false alarms)
-                if not self._posture_transitioning:
-                    early_dir = None
-                    if pitch < -13.0:
-                        early_dir = "backward"
-                    elif pitch > 16.0:
-                        early_dir = "forward"
-                    elif abs(roll) > 12.0:
-                        early_dir = "sideways"
-
-                    if early_dir is not None:
-                        tip_streak += 1
-                        if tip_streak >= 2:
-                            self._handle_fall_detected(bal, early_dir)
-                            tip_streak = 0
-                            lift_streak = 0
-                            time.sleep(0.5)
-                            continue
-                    else:
-                        tip_streak = 0
-
-                    if l_f < 6.0 and r_f < 6.0:
-                        lift_streak += 1
-                        if lift_streak >= 3:
-                            self._handle_fall_detected(bal, "lifted")
-                            tip_streak = 0
-                            lift_streak = 0
-                            time.sleep(0.5)
-                            continue
-                    else:
-                        lift_streak = 0
-                else:
-                    tip_streak = 0
-                    lift_streak = 0
-            except Exception:
-                pass
-            time.sleep(0.15)
-
-    def _trim_standing_balance(self, max_passes=3, tol_deg=0.6):
-        """
-        Closed-loop IMU pitch micro-settle & balance trim after Stand Up.
-        Always performs a gentle upper-body/roll centering settle and up to `max_passes`
-        tiny symmetric Ankle Pitch (IDs 13/18) micro-adjustments until |pitch_fwd_deg| <= tol_deg:
-          - Verified sign: +pitch_fwd_deg (leaning forward) -> increase Ankle Pitch (+deg) to lean back toward 0 deg;
-                           -pitch_fwd_deg (leaning backward) -> decrease Ankle Pitch (-deg) to lean forward toward 0 deg.
-        """
-        if not self._hw_enabled or self.estop_active or self._fall_triggered:
-            return {"trimmed": False}
-        # Step A: Gentle arm & lateral-roll centering micro-settle so upper body & red soles sit square
-        try:
-            settle_hw = {
-                4: 0.0, 7: 0.0,       # Shoulders centered
-                5: -10.0, 8: 10.0,    # Arms resting naturally at sides
-                6: 15.0, 9: -15.0,    # Elbows gently relaxed
-                10: 0.0, 15: 0.0,     # Hip rolls level
-                14: 0.0, 19: 0.0,     # Ankle rolls flat
-            }
-            self.actuator.drive_sync_batch(settle_hw, duration_sec=0.40, enable_all_torque=False)
-            self._wait_interruptible(0.45)
-        except Exception:
-            pass
-
-        bal = self.actuator.wait_until_stable(timeout=1.2, gyro_thresh=5.5)
-        if not bal.get("available") or bal.get("is_fallen_or_tilted"):
-            return {"trimmed": False, "balance": bal}
-        start_pitch = bal.get("pitch_fwd_deg", 0.0)
-        cur_ankle = float(self.pose.get("l_ankle_pitch", 0.0))
-        if abs(cur_ankle) > 6.0:
-            cur_ankle = 0.0
-        applied = 0
-        for _ in range(max_passes):
-            if self.estop_active or self._fall_triggered:
-                break
-            pitch = bal.get("pitch_fwd_deg", 0.0)
-            if abs(pitch) <= float(tol_deg) or abs(pitch) > 10.0:
-                break
-            # Gentle proportional micro-adjustment clamped safely to +/-4.5 deg
-            new_ankle = max(-4.5, min(4.5, round(cur_ankle + 0.60 * pitch, 1)))
-            if abs(new_ankle - cur_ankle) < 0.2:
-                break
-            self.actuator.drive_sync_batch({13: new_ankle, 18: new_ankle}, duration_sec=0.45, enable_all_torque=False)
-            cur_ankle = new_ankle
-            applied += 1
-            self.pose["l_ankle_pitch"] = cur_ankle
-            self.pose["r_ankle_pitch"] = cur_ankle
-            self.broadcast("pose")
-            self._wait_interruptible(0.60)
-            bal = self.actuator.wait_until_stable(timeout=0.9, gyro_thresh=5.5)
-            if not bal.get("available") or bal.get("is_fallen_or_tilted"):
-                break
-        self.broadcast("terminal_log", {
-            "role": "exec",
-            "prefix": "[BALANCE]",
-            "text": "企立平衡微調完成：Pitch {0:+.1f}° → {1:+.1f}° · Roll {2:+.1f}° · 腳踝補償 {3:+.1f}° · 壓力 L:{4:.0f}/R:{5:.0f}".format(
-                start_pitch,
-                bal.get("pitch_fwd_deg", 0.0),
-                bal.get("roll_deg", 0.0),
-                cur_ankle,
-                bal.get("left_force", 0.0),
-                bal.get("right_force", 0.0),
-            ),
-        })
-        return {
-            "trimmed": applied > 0,
-            "passes": applied,
-            "start_pitch": start_pitch,
-            "end_pitch": bal.get("pitch_fwd_deg", 0.0),
-            "ankle_deg": cur_ankle,
-            "balance": bal,
-        }
-
-    def _settle_seated_balance(self, hip_deg, knee_deg, ankle_deg):
-        """
-        Gentle post-Sit-Down micro-settle before cutting Torque OFF:
-        Eases pelvis & both red boots cleanly into natural equilibrium (-88/+135.5/-61),
-        squares hip/ankle rolls, and relaxes arms to neutral so the next Stand Up starts centered.
-        """
-        if not self._hw_enabled or self.estop_active or self._fall_triggered:
-            return {"settled": False}
-        settle_hw = {
-            4: 0.0, 7: 0.0,
-            5: -10.0, 8: 10.0,
-            6: 15.0, 9: -15.0,
-            10: 0.0, 15: 0.0,
-            14: 0.0, 19: 0.0,
-            11: float(hip_deg),   16: float(hip_deg),
-            12: float(knee_deg),  17: float(knee_deg),
-            13: float(ankle_deg), 18: float(ankle_deg),
-        }
-        try:
-            self.actuator.drive_sync_batch(settle_hw, duration_sec=0.55, enable_all_torque=False)
-            self._wait_interruptible(0.70)
-        except Exception:
-            pass
-        bal = self.actuator.wait_until_stable(timeout=0.9, gyro_thresh=5.5)
-        if bal.get("available"):
-            self.broadcast("terminal_log", {
-                "role": "exec",
-                "prefix": "[BALANCE]",
-                "text": "坐姿平衡微調完成：Pitch {0:+.1f}° · Roll {1:+.1f}° · 已準備放鬆摩打".format(
-                    bal.get("pitch_fwd_deg", 0.0), bal.get("roll_deg", 0.0)
-                ),
-            })
-        return {"settled": True, "balance": bal}
-
     def _run_flatfoot_posture(self, hip_deg, knee_deg, ankle_deg, duration_sec, target_posture):
         """
-        Execute Kodansha ATOM's stable 3.0s flat-foot vertical-torso Stand Up / Sit Down with:
-          1. Live Pre-Action Sensor Inspection (IMU Pitch/Roll + Gyro stability + Foot Pressure):
-             - Refuses to move if fallen/tilted or (when sitting down) if feet are off the table.
-             - Detects actual physical posture from IMU so duplicate Sit/Stand calls never destabilize ATOM.
-             - Waits for any rocking from the previous action to settle before launching legs.
-          2. Pre-Sit & Post-Stand Active Closed-Loop Pitch Trim (Ankle IDs 13/18, +/-4.5 deg max):
-             - Eliminates cumulative pitch drift across repeated Stand Up <-> Sit Down cycles.
-          3. Verified 3.0s 6-servo drive_sync_batch + immediate Torque OFF & speaker mute on Sit Down.
+        Execute Kodansha ATOM's true flat-foot vertical-torso Stand Up / Sit Down kinematics
+        (modeled directly on YouTube KAM-9pOyD0o @ 9:41-9:42 & 10:02-10:04 + hardware-verified IDs 10..19):
+          1. Arms hang vertically at sides with slight outward clearance (shoulder_pitch=0, roll=+14, elbow=+16)
+             and hips/ankles stay completely level laterally (hip_roll=0, ankle_roll=0).
+          2. All 6 leg pitch servos (ankles 13/18, knees 12/17, hips 11/16) launch together in ONE
+             single-write batch over `duration_sec` seconds so hip(t)+knee(t)+ankle(t) keeps the torso
+             upright and both red boots 100% flat on the floor at every millisecond—no stops, no wobbles!
         """
         self._touch_activity()
         if self.estop_active:
@@ -3304,100 +2899,59 @@ class AtomStandaloneStudio:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
         self.stop_patrol()
         self.stop_factory_media()
-        self._fall_triggered = False
         self.actuator.keep_standing_torque = True
 
-        # --- PRE-ACTION REAL POSTURE & BALANCE CHECK ---
-        pre_bal = {"available": False}
-        if self._hw_enabled:
-            pre_bal = self.actuator.wait_until_stable(timeout=1.5, gyro_thresh=6.0)
-            if pre_bal.get("available"):
-                self.broadcast("terminal_log", {
-                    "role": "sys",
-                    "prefix": "[BALANCE]",
-                    "text": "動作前感應檢查：姿勢={0} · Pitch={1:+.1f}° · Roll={2:+.1f}° · 腳底壓力 L:{3:.0f}/R:{4:.0f}".format(
-                        pre_bal.get("actual_posture"),
-                        pre_bal.get("pitch_fwd_deg", 0.0),
-                        pre_bal.get("roll_deg", 0.0),
-                        pre_bal.get("left_force", 0.0),
-                        pre_bal.get("right_force", 0.0),
-                    ),
-                })
-                # 1. Fallen / severely tilted safety block
-                if pre_bal.get("is_fallen_or_tilted"):
-                    msg = "⚠️ 檢測到機身傾斜或倒下 (Pitch {0:+.1f}°, Roll {1:+.1f}°)，請先放穩小飛俠再試！".format(
-                        pre_bal.get("pitch_fwd_deg", 0.0), pre_bal.get("roll_deg", 0.0)
-                    )
-                    self.speech_caption = msg
-                    self.broadcast("expression")
-                    self.broadcast("terminal_log", {"role": "sys", "prefix": "[SAFETY]", "text": msg})
-                    return {"ok": False, "reason": "tilted_or_fallen", "balance": pre_bal, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
-                # 2. Already physically in target posture? Avoid redundant leg jerks!
-                if target_posture == "seated" and pre_bal.get("actual_posture") == "seated":
-                    self.posture = "seated"
-                    self.actuator.keep_standing_torque = False
-                    try:
-                        self.actuator.set_torque([], False, upper_body_only=False)
-                    except Exception:
-                        pass
-                    self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
-                    self.speech_caption = "🪑 感應到小飛俠已經坐穩啦，無需再坐低！"
-                    self.broadcast("pose")
-                    self.broadcast("safety")
-                    self.broadcast("expression")
-                    return {"ok": True, "skipped": "already_seated", "balance": pre_bal, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
-                if target_posture == "standing" and pre_bal.get("actual_posture") == "standing":
-                    self.posture = "standing"
-                    self.actuator.keep_standing_torque = True
-                    with self._motion_lock:
-                        trim_res = self._trim_standing_balance(max_passes=2)
-                    self.speech_caption = "🧍 感應到小飛俠已經企緊，已幫你微調返平衡！"
-                    self.broadcast("safety")
-                    self.broadcast("expression")
-                    return {"ok": True, "skipped": "already_standing_trimmed", "balance": trim_res.get("balance", pre_bal), "trim": trim_res, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
-                # 3. Before sitting down from standing, verify BOTH feet are planted flat on the surface
-                if target_posture == "seated" and not pre_bal.get("feet_on_floor"):
-                    msg = "⚠️ 檢測到雙腳未平放喺桌面 (L:{0:.0f}/R:{1:.0f})，請放穩雙腳再坐低！".format(
-                        pre_bal.get("left_force", 0.0), pre_bal.get("right_force", 0.0)
-                    )
-                    self.speech_caption = msg
-                    self.broadcast("expression")
-                    self.broadcast("terminal_log", {"role": "sys", "prefix": "[SAFETY]", "text": msg})
-                    return {"ok": False, "reason": "feet_not_on_floor", "balance": pre_bal, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
+        # Sequence copied from Kodansha's factory motion files on this ATOM's SD card:
+        #   Stand Up = s_standup_000.mot -> m_standup_0000.act
+        #     0:5  grab seated pose with torque, arms forward 20 deg
+        #     5:3  unload legs slightly (-82 / +134 / -59)
+        #     8:11 rise to 0 / 0 / 0
+        #     19:10 arms back to 0
+        #   Sit Down = s_sitdown_001.mot -> m_sitdown_000.act
+        #     13:5 stand neutral, rolls 0
+        #     23:8 arms forward 25 deg, legs to (-83.5 / +129.5 / -57) -- NOT forced into the hard stop
+        #     51:5 arms back to 0, servos released (margin 50) so gravity settles him into natural rest
+        # Timing is slowed to the user-approved 3.0 s for the main leg move.
+        is_sit = (target_posture == "seated")
 
-        # Step 1: Neutralize upper body & lateral rolls so arms clear thighs and feet stay flat
+        def _hw(ui_map):
+            out = {}
+            for jname, ui_val in ui_map.items():
+                spec = self.joint_by_name.get(jname)
+                if spec:
+                    out[int(spec["servo_id"])] = round(self._to_robot_angle(jname, ui_val), 1)
+            return out
+
+        def _legs(h, k, a):
+            return {
+                "l_hip_pitch": float(h), "r_hip_pitch": float(h),
+                "l_knee_pitch": float(k), "r_knee_pitch": float(k),
+                "l_ankle_pitch": float(a), "r_ankle_pitch": float(a),
+            }
+
+        arms_fwd = 25.0 if is_sit else 20.0
         prep_ui = {
             "head_pitch": 0.0, "head_yaw": 0.0,
-            "r_shoulder_pitch": 0.0, "l_shoulder_pitch": 0.0,
+            "r_shoulder_pitch": arms_fwd, "l_shoulder_pitch": arms_fwd,
             "r_shoulder_roll": 14.0, "l_shoulder_roll": 14.0,
             "r_elbow_pitch": 16.0, "l_elbow_pitch": 16.0,
             "l_hip_roll": 0.0, "r_hip_roll": 0.0,
             "l_ankle_roll": 0.0, "r_ankle_roll": 0.0,
         }
-        prep_hw = {}
-        for jname, ui_val in prep_ui.items():
-            spec = self.joint_by_name.get(jname)
-            if spec:
-                prep_hw[int(spec["servo_id"])] = round(self._to_robot_angle(jname, ui_val), 1)
+        if not is_sit:
+            # Factory frame 0:5 actively holds the seated pose before rising (no jump when torque engages)
+            prep_ui.update(_legs(-88.0, 135.5, -61.0))
+        prep_hw = _hw(prep_ui)
 
-        # Step 2: Symmetric 6-servo continuous pitch trajectory (IDs 11/16 hip, 12/17 knee, 13/18 ankle)
-        # For Sit Down, land 2 deg above natural rest first, then gently micro-settle into exact seated pocket!
-        main_hip = (float(hip_deg) + 2.0) if target_posture == "seated" else float(hip_deg)
-        main_knee = (float(knee_deg) - 2.0) if target_posture == "seated" else float(knee_deg)
-        main_ankle = (float(ankle_deg) + 1.5) if target_posture == "seated" else float(ankle_deg)
-        main_dur = max(2.5, float(duration_sec) - 0.2) if target_posture == "seated" else float(duration_sec)
-        leg_ui = {
-            "l_hip_pitch": main_hip, "r_hip_pitch": main_hip,
-            "l_knee_pitch": main_knee, "r_knee_pitch": main_knee,
-            "l_ankle_pitch": main_ankle, "r_ankle_pitch": main_ankle,
-        }
-        leg_hw = {
-            11: main_hip,   16: main_hip,
-            12: main_knee,  17: main_knee,
-            13: main_ankle, 18: main_ankle,
-        }
+        unload_ui = _legs(-82.0, 134.0, -59.0)          # factory m_standup_0000 frame 5:3
+        if is_sit:
+            leg_ui = _legs(-83.5, 129.5, -57.0)          # factory m_sitdown_000 frame 23:8
+        else:
+            leg_ui = _legs(hip_deg, knee_deg, ankle_deg)  # 0 / 0 / 0
+        leg_hw = _hw(leg_ui)
+        arms_home_ui = {"r_shoulder_pitch": 0.0, "l_shoulder_pitch": 0.0}
 
-        hw_res = {"pre_balance": pre_bal}
+        hw_res = {}
         # Mute pelvis speaker sink during seated transition to prevent servo PWM EMI noise in speaker
         muted_for_sit = False
         if self._hw_enabled and target_posture == "seated":
@@ -3407,32 +2961,37 @@ class AtomStandaloneStudio:
             except Exception:
                 pass
         try:
-            self._posture_transitioning = True
             with self._motion_lock:
                 if self._hw_enabled and os.path.exists(STM32_TOOL):
                     try:
                         _run([STM32_TOOL, "-61"], timeout=3)
                     except Exception:
                         pass
-                if not self.estop_active and not self._fall_triggered:
+                if not self.estop_active:
                     if self._hw_enabled:
                         hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
                     self.pose.update(prep_ui)
                     self.broadcast("pose")
                     self._wait_interruptible(0.85)
-                # Before sitting down from standing, re-center standing pitch if it drifted >1.5 deg
-                if not self.estop_active and not self._fall_triggered and target_posture == "seated" and pre_bal.get("available"):
-                    if abs(pre_bal.get("pitch_fwd_deg", 0.0)) > 1.5:
-                        hw_res["pre_sit_trim"] = self._trim_standing_balance(max_passes=1)
-                if not self.estop_active and not self._fall_triggered:
+                if not self.estop_active and not is_sit:
                     if self._hw_enabled:
-                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=main_dur, enable_all_torque=False)
+                        hw_res["unload"] = self.actuator.drive_sync_batch(_hw(unload_ui), duration_sec=0.4, enable_all_torque=False)
+                    self.pose.update(unload_ui)
+                    self.broadcast("pose")
+                    self._wait_interruptible(0.45)
+                if not self.estop_active:
+                    if self._hw_enabled:
+                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
                     self.pose.update(leg_ui)
                     self.broadcast("pose")
-                    self._wait_interruptible(main_dur + 0.25)
-                if not self.estop_active and not self._fall_triggered and target_posture == "seated":
-                    # Gentle post-Sit-Down micro-settle into exact natural seated balance before releasing torque!
-                    hw_res["post_sit_settle"] = self._settle_seated_balance(hip_deg, knee_deg, ankle_deg)
+                    self._wait_interruptible(float(duration_sec) + 0.35)
+                if not self.estop_active:
+                    if self._hw_enabled:
+                        hw_res["arms_home"] = self.actuator.drive_sync_batch(_hw(arms_home_ui), duration_sec=0.6, enable_all_torque=False)
+                    self.pose.update(arms_home_ui)
+                    self.broadcast("pose")
+                    self._wait_interruptible(0.65)
+                if not self.estop_active and target_posture == "seated":
                     self.actuator.keep_standing_torque = False
                     # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates 12s stall buzz & EMI!
                     if self._hw_enabled:
@@ -3440,39 +2999,27 @@ class AtomStandaloneStudio:
                             self.actuator.set_torque([], False, upper_body_only=False)
                         except Exception:
                             pass
-                elif not self.estop_active and not self._fall_triggered and target_posture == "standing":
-                    # Active closed-loop balance micro-settle after Stand Up -> cancels cumulative pitch drift across cycles!
-                    self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
-                    hw_res["post_stand_trim"] = self._trim_standing_balance(max_passes=3, tol_deg=0.6)
 
-            if not self.estop_active and not self._fall_triggered:
+            if not self.estop_active:
                 self.posture = target_posture
                 if target_posture == "seated":
                     self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
                     self.actuator.keep_standing_torque = False
                 else:
-                    # Preserve any active ankle pitch balance trim in self.pose!
-                    trimmed_ankle = float(self.pose.get("l_ankle_pitch", 0.0))
                     self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
-                    if abs(trimmed_ankle) <= 4.5:
-                        self.pose["l_ankle_pitch"] = trimmed_ankle
-                        self.pose["r_ankle_pitch"] = trimmed_ankle
                     self.actuator.keep_standing_torque = True
                 self.broadcast("pose")
                 self.broadcast("safety")
         finally:
-            self._posture_transitioning = False
             if muted_for_sit:
                 try:
                     time.sleep(0.15)
                     _run(["/usr/bin/pacmd", "set-sink-mute", "alsa_output.platform-soc_sound.analog-stereo", "0"], timeout=2)
                 except Exception:
                     pass
-        post_bal = self.actuator.read_balance_sensors(ensure_fresh=False) if self._hw_enabled else {}
         return {
-            "ok": (not self.estop_active) and (not self._fall_triggered),
+            "ok": not self.estop_active,
             "posture": self.posture,
-            "balance": post_bal,
             "hw": hw_res,
             "pose": dict(self.pose),
             "safety": self.safety_status(),
@@ -3480,21 +3027,21 @@ class AtomStandaloneStudio:
 
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 檢查平衡中，準備 3 秒慢速企直..."
+        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 3 秒慢速企直）..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (3s 慢速平衡 + IMU 自動微調)"})
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (3s 慢速連續平衡)"})
         res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=3, target_posture="standing")
-        if res.get("ok") and not res.get("skipped") and not self.estop_active:
-            self.speech_caption = "🧍 企好啦！平衡微調完成，穩穩陣陣！"
+        if not self.estop_active:
+            self.speech_caption = "🧍 企好啦！穩穩陣陣準備好跳舞！"
             self.broadcast("expression")
         return res
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 檢查平衡中，準備 3 秒慢速坐低..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速平衡 + IMU 檢查 + 自動放鬆)"})
-        res = self._run_flatfoot_posture(-88.0, 135.5, -61.0, duration_sec=3, target_posture="seated")
-        if res.get("ok") and not res.get("skipped") and not self.estop_active:
+        self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 3 秒慢速蹲坐）..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速連續平衡 + 自動放鬆)"})
+        res = self._run_flatfoot_posture(-83.5, 129.5, -57.0, duration_sec=3, target_posture="seated")
+        if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")
         return res
