@@ -233,6 +233,9 @@ ACT_CHANNEL_TO_SERVO = {
 }
 STANDUP_ACT_PATH = "/home/atom/AtomData/etc/motion/Motion/m_standup_0000.act"
 SITDOWN_ACT_PATH = "/home/atom/AtomData/etc/motion/Motion/m_sitdown_000.act"
+ADD_MOTION_ADDR_DEF = "/home/share/palro/etc/comp/MotionCell/AddMotionAddr.def"
+XMOS_STANDUP_FALLBACK = (5000070, 3279228)
+XMOS_SITDOWN_FALLBACK = (5000071, 3280226)
 
 FACTORY_DANCES = [
     {
@@ -946,6 +949,7 @@ class ActuatorSession:
         self._last_move_ts = 0.0
         self._relax_timer = None
         self.keep_standing_torque = False
+        self._req_seq = 100
 
     def _read_count(self, marker, count=1, timeout=2.5):
         buf = bytearray()
@@ -1158,6 +1162,80 @@ class ActuatorSession:
             self._last_move_ts = time.time()
             self._schedule_auto_relax()
             return sec_int
+
+    def exec_flash_motion(self, scenario_id, flash_addr, timeout_sec=10.0):
+        """
+        Execute a factory-compiled .act motion directly inside ATOM's XMOS microcontroller Flash
+        via xmosStub Menu 2 Option 10 (Exec Motion by address).
+        All 18 servos launch on the exact same 1ms hardware tick using Kodansha's native
+        margin/slope/punch/max_torque curves and sub-second 0.1s keyframe timing!
+        """
+        with self._lock:
+            self._ensure_open()
+            self._drain(0.05)
+            mot_end_path = "/dev/shm/xmosStub_motEnd"
+            try:
+                if os.path.exists(mot_end_path):
+                    os.remove(mot_end_path)
+            except Exception:
+                pass
+
+            # Enable Torque ON for all 18 servos (Menu 2 -> Option 5) before launching XMOS motion
+            os.write(self._master, b"5\n")
+            _, ok_t = self._read_count(b"cmd???", 1, timeout=2.5)
+            if not ok_t:
+                self.close()
+                raise RuntimeError("xmosStub failed Torque ON before Exec Motion")
+            self._torque_ready = set(range(2, 20))
+            time.sleep(0.15)
+            self._drain(0.03)
+
+            self._req_seq = (self._req_seq % 900) + 100
+            req_id = self._req_seq
+
+            # Menu 2 -> Option 10: Scenario ID ? -> Request ID ? -> Motion data Address? (decimal)
+            os.write(self._master, b"10\n")
+            _, ok1 = self._read_count(b"Scenario ID ?", 1, timeout=2.0)
+            if not ok1:
+                self.close()
+                raise RuntimeError("xmosStub desync waiting for Scenario ID prompt")
+            os.write(self._master, "{0}\n".format(int(scenario_id)).encode("ascii"))
+            _, ok2 = self._read_count(b"Request ID ?", 1, timeout=2.0)
+            if not ok2:
+                self.close()
+                raise RuntimeError("xmosStub desync waiting for Request ID prompt")
+            os.write(self._master, "{0}\n".format(int(req_id)).encode("ascii"))
+            _, ok3 = self._read_count(b"Address?", 1, timeout=2.0)
+            if not ok3:
+                self.close()
+                raise RuntimeError("xmosStub desync waiting for Address prompt")
+            t0 = time.time()
+            os.write(self._master, "{0}\n".format(int(flash_addr)).encode("ascii"))
+            _, ok4 = self._read_count(b"cmd???", 1, timeout=3.0)
+            if not ok4:
+                self.close()
+                raise RuntimeError("xmosStub desync launching Exec Motion")
+
+            # Wait for XMOS hardware AsyncCommand End (/dev/shm/xmosStub_motEnd)
+            done = False
+            while time.time() - t0 < float(timeout_sec):
+                r, _, _ = select.select([self._master], [], [], 0.05)
+                if r:
+                    try:
+                        chunk = os.read(self._master, 8192)
+                        if b"AsyncCommand End" in chunk:
+                            done = True
+                    except OSError:
+                        break
+                if os.path.exists(mot_end_path):
+                    done = True
+                    break
+            self._drain(0.1)
+            self._last_hw_angles.clear()
+            self._last_move_ts = time.time()
+            if not self.keep_standing_torque:
+                self._schedule_auto_relax()
+            return {"ok": done, "elapsed_sec": round(time.time() - t0, 2), "scenario_id": int(scenario_id), "flash_addr": int(flash_addr)}
 
 
 class WakeWordDetector:
@@ -2456,12 +2534,28 @@ class AtomStandaloneStudio:
         self.broadcast("safety")
         return res
 
-    def _play_balanced_posture(self, stages, target_posture):
+    @staticmethod
+    def _lookup_xmos_motion_addr(act_basename, fallback):
+        """Look up (scenario_id, decimal_flash_addr) for a flashed .act file in Kodansha's AddMotionAddr.def."""
+        try:
+            if os.path.exists(ADD_MOTION_ADDR_DEF):
+                with open(ADD_MOTION_ADDR_DEF, "r", encoding="utf-8", errors="ignore") as f:
+                    for raw in f:
+                        line = raw.strip()
+                        if not line.startswith("_FILE_MD5_KEY:"):
+                            continue
+                        parts = line.split(":")
+                        # Format: _FILE_MD5_KEY:<path>:<md5>:<scenario_id>:<flash_addr>:<size>...
+                        if len(parts) >= 5 and os.path.basename(parts[1]) == act_basename:
+                            return int(parts[3]), int(parts[4])
+        except Exception:
+            pass
+        return fallback
+
+    def _run_xmos_posture(self, act_basename, fallback_pair, target_posture, timeout_sec=10.0):
         """
-        Execute a slow, multi-stage Center-of-Mass-balanced posture transition (Stand Up / Sit Down).
-        - Pre-enables torque on all 18 servos first so zero torque-enable delay staggers the legs.
-        - Moves in small ~25-32 deg increments over 2-3s per stage (~10-15 deg/sec) with arms forward
-          as a counterweight and net (ankle + knee + hip) kept ~ -5..-12 deg over the boots.
+        Execute Kodansha's genuine factory m_standup_0000.act / m_sitdown_000.act directly inside
+        ATOM's XMOS MCU (same mechanism as Kodansha's MotionCell RequestInitMotionToMicon / FinMotionToMicon).
         """
         self._touch_activity()
         if self.estop_active:
@@ -2470,98 +2564,45 @@ class AtomStandaloneStudio:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
         self.stop_patrol()
         self.stop_factory_media()
-        # Hold leg torque throughout the entire posture transition
+        # Hold leg torque throughout & after standing so idle auto-relax never drops ATOM
         self.actuator.keep_standing_torque = True
+        sid, addr = self._lookup_xmos_motion_addr(act_basename, fallback_pair)
+        xmos_res = None
         with self._motion_lock:
             if self._hw_enabled:
-                # Pre-enable torque on all 18 servos in one batch before moving any joint
-                try:
-                    self.actuator.set_torque(list(range(2, 20)), True, upper_body_only=False)
-                    time.sleep(0.25)
-                except Exception as exc:
-                    print("POSTURE_TORQUE_ERR:", exc, flush=True)
-            # Speed scaling: at 55% speed -> ~3s per stage; at 100% -> 2s per stage (never abrupt 1s!)
-            spd = max(0.45, min(1.0, float(self.speed_scale)))
-            for base_sec, settle_sec, hw_servos, ui_joints in stages:
-                if self.estop_active:
-                    break
-                step_sec = max(2, min(4, int(round(float(base_sec) / spd))))
-                self.pose.update(ui_joints)
-                self.broadcast("pose")
-                if self._hw_enabled:
-                    hw_sec = self.actuator.move_servos(hw_servos, duration_ms=step_sec * 1000, upper_body_only=False)
-                    time.sleep(float(max(step_sec, hw_sec)) + float(settle_sec))
-                else:
-                    time.sleep(0.45)
+                if os.path.exists(STM32_TOOL):
+                    try:
+                        _run([STM32_TOOL, "-61"], timeout=3)
+                    except Exception:
+                        pass
+                xmos_res = self.actuator.exec_flash_motion(sid, addr, timeout_sec=timeout_sec)
+            else:
+                time.sleep(0.5)
         if not self.estop_active:
             self.posture = target_posture
             if target_posture == "seated":
+                self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
                 self.actuator.keep_standing_torque = False
                 self.actuator._schedule_auto_relax()
             else:
+                self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
                 self.actuator.keep_standing_torque = True
+            self.broadcast("pose")
             self.broadcast("safety")
-        return {"ok": True, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
-
-    @staticmethod
-    def _posture_frame(hip_p, knee_p, ankle_p, ankle_r=0.0, arm_p=-25.0, arm_r=0.0, elbow_p=0.0, head_p=0.0):
-        # Build synchronized hardware servo angles (IDs 2..19) + matching UI joint mirror
-        hw = {
-            2: float(head_p),
-            3: 0.0,
-            4: float(arm_p),
-            5: float(-arm_r),
-            6: float(elbow_p),
-            7: float(arm_p),
-            8: float(arm_r),
-            9: float(-elbow_p),
-            10: 0.0,
-            11: float(hip_p),
-            12: float(knee_p),
-            13: float(ankle_p),
-            14: float(ankle_r),
-            15: 0.0,
-            16: float(hip_p),
-            17: float(knee_p),
-            18: float(ankle_p),
-            19: float(ankle_r),
+        return {
+            "ok": True,
+            "posture": self.posture,
+            "xmos": xmos_res,
+            "pose": dict(self.pose),
+            "safety": self.safety_status(),
         }
-        ui = {
-            "head_pitch": round(-head_p, 1),
-            "head_yaw": 0.0,
-            "r_shoulder_pitch": round(-arm_p, 1),
-            "r_shoulder_roll": round(arm_r, 1),
-            "r_elbow_pitch": round(elbow_p, 1),
-            "l_shoulder_pitch": round(-arm_p, 1),
-            "l_shoulder_roll": round(arm_r, 1),
-            "l_elbow_pitch": round(elbow_p, 1),
-            "r_hip_roll": 0.0,
-            "r_hip_pitch": round(hip_p, 1),
-            "r_knee_pitch": round(knee_p, 1),
-            "r_ankle_pitch": round(ankle_p, 1),
-            "r_ankle_roll": round(ankle_r, 1),
-            "l_hip_roll": 0.0,
-            "l_hip_pitch": round(hip_p, 1),
-            "l_knee_pitch": round(knee_p, 1),
-            "l_ankle_pitch": round(ankle_p, 1),
-            "l_ankle_roll": round(ankle_r, 1),
-        }
-        return hw, ui
 
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 慢慢企起身啦！保持平衡中..."
+        self.speech_caption = "🧍 啟動講談社原裝 XMOS 企起身動作..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "慢速平衡企起身 (5 階段)"})
-        # 5 CoM-balanced slow stages: arms forward as counterweight, net torso pitch -12 -> -12 -> -9 -> -5 -> 0 deg
-        stages = [
-            (2.0, 0.25) + self._posture_frame(-86.0, 134.0, -60.0, ankle_r=3.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=6.0),
-            (2.0, 0.25) + self._posture_frame(-68.0, 102.0, -46.0, ankle_r=2.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=5.0),
-            (2.0, 0.25) + self._posture_frame(-45.0,  68.0, -32.0, ankle_r=1.0, arm_p=-28.0, arm_r=5.0, elbow_p=8.0,  head_p=3.0),
-            (2.0, 0.25) + self._posture_frame(-22.0,  34.0, -17.0, ankle_r=0.0, arm_p=-14.0, arm_r=6.0, elbow_p=8.0,  head_p=0.0),
-            (2.0, 0.20) + self._posture_frame(  0.0,   0.0,   0.0, ankle_r=0.0, arm_p=  0.0, arm_r=8.0, elbow_p=10.0, head_p=0.0),
-        ]
-        res = self._play_balanced_posture(stages, "standing")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "原裝 XMOS 企起身 (m_standup_0000.act)"})
+        res = self._run_xmos_posture("m_standup_0000.act", XMOS_STANDUP_FALLBACK, "standing", timeout_sec=8.0)
         if not self.estop_active:
             self.speech_caption = "🧍 企好啦！準備好全身跳舞！"
             self.broadcast("expression")
@@ -2569,17 +2610,9 @@ class AtomStandaloneStudio:
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 慢慢坐返低啦！保持平衡中..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "慢速平衡坐低 (5 階段)"})
-        # 5 CoM-balanced slow reverse stages from upright -> deep squat -> gentle seated rest
-        stages = [
-            (2.0, 0.25) + self._posture_frame(-22.0,  34.0, -17.0, ankle_r=0.0, arm_p=-22.0, arm_r=5.0, elbow_p=10.0, head_p=3.0),
-            (2.0, 0.25) + self._posture_frame(-45.0,  68.0, -32.0, ankle_r=1.0, arm_p=-32.0, arm_r=5.0, elbow_p=10.0, head_p=5.0),
-            (2.0, 0.25) + self._posture_frame(-68.0, 102.0, -46.0, ankle_r=2.0, arm_p=-38.0, arm_r=5.0, elbow_p=10.0, head_p=6.0),
-            (2.0, 0.25) + self._posture_frame(-84.0, 130.0, -58.0, ankle_r=2.0, arm_p=-25.0, arm_r=6.0, elbow_p=12.0, head_p=4.0),
-            (2.0, 0.30) + self._posture_frame(-86.0, 135.0, -60.0, ankle_r=0.0, arm_p=  0.0, arm_r=10.0, elbow_p=15.0, head_p=0.0),
-        ]
-        res = self._play_balanced_posture(stages, "seated")
+        self.speech_caption = "🪑 啟動講談社原裝 XMOS 坐低動作..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "原裝 XMOS 坐低 (m_sitdown_000.act)"})
+        res = self._run_xmos_posture("m_sitdown_000.act", XMOS_SITDOWN_FALLBACK, "seated", timeout_sec=10.0)
         if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")
