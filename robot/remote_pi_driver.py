@@ -12,7 +12,7 @@ from robot.servo_interface import JointCatalog, ServoDriver
 class RemotePiServoDriver(ServoDriver):
     """
     Controls real Kodansha ATOM hardware over Wi-Fi via pi_agent/atom_pi_bridge.py
-    running on ATOM's Raspberry Pi 3 (e.g., http://192.168.1.29:8081).
+    running on ATOM's Raspberry Pi 3 (e.g., http://<ATOM_IP>:8081).
     Rate-limits high-frequency 50 Hz studio ticks down to ~10 Hz smooth commands
     so ATOM's ActuatorTool/XMOS USB bus glides smoothly without queuing lag.
     """
