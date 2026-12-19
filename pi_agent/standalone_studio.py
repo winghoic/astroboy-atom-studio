@@ -929,6 +929,7 @@ class AtomStandaloneStudio:
         self._motion_lock = threading.Lock()
         self._last_frame = None
         self._last_frame_ts = 0.0
+        self._last_cam_reset_ts = 0.0
         self._servo_queue_lock = threading.Lock()
         self._pending_servos = {}
         self._servo_worker_busy = False
@@ -2943,6 +2944,35 @@ class AtomStandaloneStudio:
         with open(self.events_file, "w", encoding="utf-8") as f:
             json.dump(self.events, f, ensure_ascii=False, indent=2)
 
+    def _reset_usb_camera(self):
+        """Auto-recover hung uvcvideo USB camera (/dev/video0) via sysfs USB re-authorization."""
+        now = time.time()
+        if (now - getattr(self, "_last_cam_reset_ts", 0.0)) < 15.0:
+            return False
+        self._last_cam_reset_ts = now
+        try:
+            dev_path = None
+            link = "/sys/class/video4linux/video0/device"
+            if os.path.exists(link):
+                real = os.path.realpath(link)
+                parent = os.path.basename(os.path.dirname(real))
+                cand = "/sys/bus/usb/devices/{0}/authorized".format(parent)
+                if os.path.exists(cand):
+                    dev_path = cand
+            if not dev_path and os.path.exists("/sys/bus/usb/devices/1-1.5.4/authorized"):
+                dev_path = "/sys/bus/usb/devices/1-1.5.4/authorized"
+            if dev_path:
+                with open(dev_path, "w") as f:
+                    f.write("0\n")
+                time.sleep(0.8)
+                with open(dev_path, "w") as f:
+                    f.write("1\n")
+                time.sleep(1.8)
+                return True
+        except Exception:
+            pass
+        return False
+
     def capture_jpeg(self):
         if self.surv_privacy:
             return _PRIVACY_JPEG
@@ -2967,9 +2997,17 @@ class AtomStandaloneStudio:
                 self._last_frame = res.stdout
                 self._last_frame_ts = time.time()
                 return self._last_frame
-            if self._last_frame is not None:
+            err_txt = res.stderr.decode("utf-8", "replace")
+            if ("Input/output error" in err_txt or "No such file" in err_txt) and self._reset_usb_camera():
+                res2 = _run(cmd, timeout=5)
+                if res2.returncode == 0 and res2.stdout.startswith(b"\xff\xd8"):
+                    self._last_frame = res2.stdout
+                    self._last_frame_ts = time.time()
+                    return self._last_frame
+                err_txt = res2.stderr.decode("utf-8", "replace")
+            if self._last_frame is not None and (time.time() - self._last_frame_ts) < 10.0:
                 return self._last_frame
-            raise RuntimeError("Camera capture failed: " + res.stderr.decode("utf-8", "replace")[:160])
+            raise RuntimeError("Camera capture failed: " + err_txt[:160])
 
     def save_snapshot(self, reason="manual", summary_yue=""):
         jpg = self.capture_jpeg()
@@ -3275,15 +3313,20 @@ class AtomStandaloneStudio:
             pass
 
     def _describe_jpeg_vision(self, jpg_bytes, prompt):
-        """Hong Kong-ready multi-provider Vision helper (OpenRouter Vision / Grok Vision / Gemini Vision + HK fallback)."""
+        """Hong Kong-ready multi-provider Vision helper with automatic fallback (OpenRouter <-> Grok <-> Gemini)."""
         b64 = base64.b64encode(jpg_bytes).decode("ascii")
 
         def _call_openrouter_vision():
             if not self.openrouter_api_key:
                 raise RuntimeError("OPENROUTER_API_KEY is not configured.")
-            # Try user's configured vision model first, then automatic free HK-friendly vision fallbacks
             models_to_try = []
-            for m in (self.vision_model, DEFAULT_VISION_MODEL, "openrouter/free", "google/gemini-2.5-flash"):
+            for m in (
+                self.vision_model,
+                "google/gemma-4-26b-a4b-it:free",
+                "google/gemma-4-31b-it:free",
+                DEFAULT_VISION_MODEL,
+                "openrouter/free",
+            ):
                 if m and m not in models_to_try:
                     models_to_try.append(m)
             last_err = None
@@ -3308,65 +3351,87 @@ class AtomStandaloneStudio:
                         return txt, "openrouter_vision", mdl
                 except Exception as exc:
                     last_err = exc
-                    if any(code in str(exc) for code in ("(400)", "(403)", "(404)", "(429)", "(402)")):
+                    if any(code in str(exc) for code in ("(400)", "(402)", "(403)", "(404)", "(429)", "(500)", "(502)", "(503)", "(504)")):
                         continue
-                    raise
+                    continue
             raise RuntimeError(str(last_err or "OpenRouter Vision failed"))
 
-        if self.ai_provider == "grok" and self.xai_api_key:
-            try:
-                payload = {
-                    "model": self.grok_model,
-                    "messages": [{
-                        "role": "user",
-                        "content": [
-                            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64}},
-                            {"type": "text", "text": prompt},
-                        ],
-                    }],
-                    "temperature": 0.4,
-                }
-                data = self._call_openai_compat_raw("grok", payload)
-                msg = ((data.get("choices") or [{}])[0].get("message") or {})
-                txt = str(msg.get("content") or "").strip()
-                if txt:
-                    return txt, "grok_vision", self.grok_model
-            except Exception:
-                if self.openrouter_api_key:
-                    return _call_openrouter_vision()
-                raise
+        def _call_grok_vision():
+            if not self.xai_api_key:
+                raise RuntimeError("XAI_API_KEY is not configured.")
+            payload = {
+                "model": self.grok_model or "grok-4-latest",
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64}},
+                        {"type": "text", "text": prompt},
+                    ],
+                }],
+                "temperature": 0.4,
+                "max_tokens": 220,
+            }
+            data = self._call_openai_compat_raw("grok", payload)
+            msg = ((data.get("choices") or [{}])[0].get("message") or {})
+            txt = str(msg.get("content") or "").strip()
+            if txt:
+                return txt, "grok_vision", self.grok_model or "grok-4-latest"
+            raise RuntimeError("Grok Vision returned empty response")
 
-        if self.ai_provider in ("openrouter", "deepseek"):
-            return _call_openrouter_vision()
+        def _call_gemini_vision():
+            if not self.api_key:
+                raise RuntimeError("GEMINI_API_KEY is not configured.")
+            payload = {
+                "contents": [{
+                    "role": "user",
+                    "parts": [
+                        {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
+                        {"text": prompt},
+                    ],
+                }],
+                "generationConfig": {"temperature": 0.4},
+            }
+            data = self._call_gemini_raw(payload)
+            parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+            txt = " ".join(p.get("text", "") for p in parts if "text" in p).strip()
+            if txt:
+                return txt, "gemini_vision", self.gemini_model
+            raise RuntimeError("Gemini Vision returned empty response")
 
-        # Gemini primary (with automatic HK fallback to OpenRouter Vision!)
-        if self.api_key:
+        # Build provider fallback chain prioritizing active provider, with automatic cross-provider failover
+        chain = []
+        if self.ai_provider == "grok":
+            if self.xai_api_key:
+                chain.append(_call_grok_vision)
+            if self.openrouter_api_key:
+                chain.append(_call_openrouter_vision)
+            if self.api_key:
+                chain.append(_call_gemini_vision)
+        elif self.ai_provider in ("openrouter", "deepseek"):
+            if self.openrouter_api_key:
+                chain.append(_call_openrouter_vision)
+            if self.xai_api_key:
+                chain.append(_call_grok_vision)
+            if self.api_key:
+                chain.append(_call_gemini_vision)
+        else:
+            if self.api_key:
+                chain.append(_call_gemini_vision)
+            if self.xai_api_key:
+                chain.append(_call_grok_vision)
+            if self.openrouter_api_key:
+                chain.append(_call_openrouter_vision)
+
+        if not chain:
+            raise RuntimeError("No Vision API key configured (add OpenRouter, Grok, or Gemini key in Settings).")
+
+        errors = []
+        for fn in chain:
             try:
-                payload = {
-                    "contents": [{
-                        "role": "user",
-                        "parts": [
-                            {"inlineData": {"mimeType": "image/jpeg", "data": b64}},
-                            {"text": prompt},
-                        ],
-                    }],
-                    "generationConfig": {"temperature": 0.4},
-                }
-                data = self._call_gemini_raw(payload)
-                parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
-                txt = " ".join(p.get("text", "") for p in parts if "text" in p).strip()
-                if txt:
-                    return txt, "gemini_vision", self.gemini_model
+                return fn()
             except Exception as exc:
-                if "User location is not supported" in str(exc) and self.openrouter_api_key:
-                    return _call_openrouter_vision()
-                if self.openrouter_api_key:
-                    return _call_openrouter_vision()
-                raise
-
-        if self.openrouter_api_key:
-            return _call_openrouter_vision()
-        raise RuntimeError("No Vision API key configured (add OpenRouter, Grok, or Gemini key in Settings).")
+                errors.append(str(exc)[:180])
+        raise RuntimeError("All Vision providers failed: " + " | ".join(errors))
 
     def analyze_scene_vision(self, question_yue=None):
         jpg = self.capture_jpeg()
@@ -3376,9 +3441,11 @@ class AtomStandaloneStudio:
         else:
             prompt = "你係阿童木家居監控機械人，請用簡短自然香港廣東話（1至2句）匯報你喺畫面入面見到咩情況（有冇人、有咩物件、環境安唔安全）。"
         self.set_eye_light(preset="purple", on=True, mode="blink")
-        summary, reason, used_model = self._describe_jpeg_vision(jpg, prompt)
+        try:
+            summary, reason, used_model = self._describe_jpeg_vision(jpg, prompt)
+        finally:
+            self.set_eye_light(preset="white", on=True, mode="solid")
         ev = self.save_snapshot(reason=reason, summary_yue=summary)
-        self.set_eye_light(preset="cyan", on=True, mode="solid")
         tts_meta = self.synthesize_tts(summary, speak_on_robot=True)
         self.expression = "happy"
         self.speech_caption = summary
