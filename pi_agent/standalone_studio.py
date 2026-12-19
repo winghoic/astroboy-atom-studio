@@ -2968,10 +2968,10 @@ class AtomStandaloneStudio:
 
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 2 秒平順企直）..."
+        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 3 秒慢速企直）..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (2s 連續平衡)"})
-        res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=2, target_posture="standing")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (3s 慢速連續平衡)"})
+        res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=3, target_posture="standing")
         if not self.estop_active:
             self.speech_caption = "🧍 企好啦！穩穩陣陣準備好跳舞！"
             self.broadcast("expression")
@@ -2979,9 +2979,9 @@ class AtomStandaloneStudio:
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 2 秒平順蹲坐）..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (2s 連續平衡: -86°/+134°/-60°)"})
-        res = self._run_flatfoot_posture(-86.0, 134.0, -60.0, duration_sec=2, target_posture="seated")
+        self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 3 秒慢速蹲坐）..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速連續平衡: -86°/+134°/-60°)"})
+        res = self._run_flatfoot_posture(-86.0, 134.0, -60.0, duration_sec=3, target_posture="seated")
         if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")
