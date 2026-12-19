@@ -1067,15 +1067,18 @@ class AtomStandaloneStudio:
         self._led_lock = threading.Lock()
         self._led_fx_stop = threading.Event()
         self._led_fx_thread = None
-        self.eye_led = {"on": True, "r": 0, "g": 65, "b": 100, "hex": "#00a6ff", "mode": "solid", "preset": "cyan"}
+        self._last_activity_ts = time.time()
+        self._eye_idle_timeout_sec = float(self.env.get("ATOM_EYE_IDLE_SEC", "300") or "300")
+        self._eye_auto_off = False
+        self.eye_led = {"on": True, "r": 100, "g": 100, "b": 100, "hex": "#ffffff", "mode": "solid", "preset": "white"}
 
         # WebSocket subscribers
         self._ws_lock = threading.Lock()
         self.sockets = set()
         self.chest_sockets = set()
 
-        # Initialize subtle Astro Boy cyan eye glow on boot
-        self.set_eye_light(hex_color="#00a6ff", on=True, mode="solid", broadcast_it=False)
+        # Initialize crisp white eye light on boot (auto-turns off after 5 min idle)
+        self.set_eye_light(preset="white", on=True, mode="solid", broadcast_it=False)
 
         # Start background battery / CPU / servo thermal health monitor
         self._start_health_monitor()
@@ -1415,20 +1418,42 @@ class AtomStandaloneStudio:
         self.broadcast("health")
         return dict(self.health)
 
+    def _touch_activity(self, wake_eye=True):
+        """Record user/robot activity and wake white eye light if auto-turned off by idle timer."""
+        self._last_activity_ts = time.time()
+        if wake_eye and self._eye_auto_off:
+            self._eye_auto_off = False
+            self.set_eye_light(preset="white", on=True, mode="solid", broadcast_it=True)
+
     def _start_health_monitor(self):
         def _loop():
             time.sleep(2.0)
+            tick = 0
             while True:
                 try:
-                    self.refresh_health()
+                    if tick % 2 == 0:
+                        self.refresh_health()
+                    # Auto-turn off eye light after 5 minutes (300s) with no actions
+                    busy = bool(self._media_now or self._diag_running or self.patrol_active or self._speaker_playing)
+                    if busy:
+                        self._last_activity_ts = time.time()
+                    elif (
+                        self.eye_led.get("on")
+                        and self._eye_idle_timeout_sec > 0
+                        and (time.time() - self._last_activity_ts) >= self._eye_idle_timeout_sec
+                    ):
+                        self._eye_auto_off = True
+                        self.set_eye_light(preset="off", on=False, mode="solid", broadcast_it=True, _auto_idle=True)
                 except Exception:
                     pass
-                time.sleep(30.0)
+                tick += 1
+                time.sleep(15.0)
         threading.Thread(target=_loop, daemon=True).start()
 
     # ---- Interactive Chest Touchscreen Quick Actions ----
 
     def handle_chest_action(self, action, arg=None):
+        self._touch_activity(wake_eye=(str(action or "").strip().lower() not in ("cycle_eye", "stop")))
         act = str(action or "").strip().lower()
         if act == "listen":
             def _do_listen():
@@ -1801,7 +1826,10 @@ class AtomStandaloneStudio:
             t.join(timeout=0.5)
         self._led_fx_thread = None
 
-    def set_eye_light(self, r=None, g=None, b=None, hex_color=None, preset=None, on=None, mode="solid", broadcast_it=True):
+    def set_eye_light(self, r=None, g=None, b=None, hex_color=None, preset=None, on=None, mode="solid", broadcast_it=True, _auto_idle=False):
+        if not _auto_idle:
+            self._last_activity_ts = time.time()
+            self._eye_auto_off = False
         self._stop_eye_fx()
         used_preset = ""
         if preset and str(preset).strip().lower() in EYE_LIGHT_PRESETS:
@@ -1960,6 +1988,7 @@ class AtomStandaloneStudio:
             self._send_to_servos(batch, duration_ms=1000)
 
     def set_pose_immediate(self, joints):
+        self._touch_activity()
         clean, warnings = self._validate_joints(joints)
         self.pose.update(clean)
         if clean:
@@ -1975,6 +2004,7 @@ class AtomStandaloneStudio:
         return {"pose": dict(self.pose), "warnings": warnings}
 
     def interpolate_to(self, joints, duration_ms=600):
+        self._touch_activity()
         clean, warnings = self._validate_joints(joints)
         if not clean:
             return {"pose": dict(self.pose), "warnings": warnings}
@@ -2098,6 +2128,7 @@ class AtomStandaloneStudio:
         return self.play_motion(m)
 
     def play_motion(self, motion):
+        self._touch_activity()
         if self.estop_active:
             raise RuntimeError("Emergency Stop is active")
         warnings = []
@@ -2180,6 +2211,7 @@ class AtomStandaloneStudio:
         return self.run_task(t)
 
     def run_task(self, task):
+        self._touch_activity()
         if self.estop_active:
             raise RuntimeError("Emergency Stop is active")
         spoken_lines = []
@@ -2371,6 +2403,7 @@ class AtomStandaloneStudio:
         return subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def play_factory_video(self, video_id):
+        self._touch_activity()
         item = next((v for v in FACTORY_VIDEOS if v["id"] == video_id), None)
         if not item or not os.path.exists(item["path"]):
             raise KeyError("Video not found: " + str(video_id))
@@ -2396,6 +2429,7 @@ class AtomStandaloneStudio:
         return {"ok": True, "now_playing": self._media_now}
 
     def play_factory_music(self, song_id):
+        self._touch_activity()
         item = next((s for s in FACTORY_SONGS if s["id"] == song_id), None)
         if not item or not os.path.exists(item["path"]):
             raise KeyError("Song not found: " + str(song_id))
@@ -2423,6 +2457,7 @@ class AtomStandaloneStudio:
         return {"ok": True, "now_playing": self._media_now}
 
     def play_factory_dance(self, dance_id):
+        self._touch_activity()
         if self.estop_active:
             raise RuntimeError("Emergency Stop is active")
         item = next((d for d in FACTORY_DANCES if d["id"] == dance_id), None)
@@ -2533,6 +2568,7 @@ class AtomStandaloneStudio:
                 self._speaker_busy_until = time.time() + 1.0
 
     def synthesize_tts(self, text, speak_on_robot=True):
+        self._touch_activity()
         clean = re.sub(r"[*_`#]+", "", (text or "")).strip()
         p = VOICE_PRESETS[self.tts_preset]
         if not clean:
@@ -4067,6 +4103,7 @@ class AtomStandaloneStudio:
         act = wd["action"]
         if act == "ignored":
             return {"action": "ignored", "reply_yue": "", "wake": self.wake.status()}
+        self._touch_activity(wake_eye=(act != "sleep"))
         if act == "woke_only":
             reply = "喺度！{0}準備好啦，請問有咩吩咐呀？".format(self.wake.wake_word)
             self.set_eye_light(preset="cyan", on=True, mode="solid")
