@@ -4801,7 +4801,13 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send_json(dict(STUDIO.diag_report))
             return
         if path == "/api/skills/overview":
-            self._send_json(STUDIO.skills.get_overview())
+            ov = STUDIO.skills.get_overview()
+            ov["clock"] = STUDIO.skills.get_system_clock()
+            ov["wifi"] = STUDIO.skills.get_wifi_status()
+            self._send_json(ov)
+            return
+        if path == "/api/skills/wifi/scan":
+            self._send_json(STUDIO.skills.scan_wifi_networks())
             return
         if path.startswith("/api/skills/friend-photo/"):
             fname = unquote(path[len("/api/skills/friend-photo/"):])
@@ -5324,6 +5330,22 @@ class StudioHandler(BaseHTTPRequestHandler):
                     res = STUDIO.skills.stop_game()
                 elif skill == "story":
                     res = STUDIO.skills.tell_story(story_id=body.get("story_id"))
+                elif skill == "poetry":
+                    res = STUDIO.skills.recite_poetry(style=str(body.get("style", "hyakunin")))
+                elif skill == "habit_test":
+                    res = STUDIO.skills.test_periodic_habit(idx=int(body.get("idx", 0)))
+                elif skill == "clock_sync":
+                    _sync_system_clock_once()
+                    clk = STUDIO.skills.get_system_clock()
+                    msg = "已從互聯網校準香港時間：{0}！".format(clk["iso"])
+                    STUDIO.skills._say(msg, expression="happy", eye_preset="white")
+                    res = {"clock": clk, "reply_yue": msg}
+                elif skill == "clock_set":
+                    res = STUDIO.skills.set_clock_manual(body.get("date"), body.get("time"))
+                elif skill == "power":
+                    res = STUDIO.skills.power_action(mode=str(body.get("mode", "shutdown")))
+                elif skill == "wifi_save":
+                    res = STUDIO.skills.save_wifi_network(body.get("ssid"), body.get("psk", ""))
                 elif skill == "email":
                     res = STUDIO.skills.check_email_inbox()
                 elif skill == "playlist":

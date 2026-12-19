@@ -2074,10 +2074,25 @@ function renderSkillsOverview(data) {
   setVal("skActiveEnd", s.active_end || "22:30");
   setVal("skNapStart", s.nap_start || "13:30");
   setVal("skNapEnd", s.nap_end || "14:30");
+  setVal("skAutoOffTime", s.auto_shutdown_time || "23:30");
   setVal("skHeadTouchMode", s.head_touch_mode || "pet");
   setChk("skSilentMode", s.silent_mode);
   setChk("skNapEnabled", s.nap_enabled);
+  setChk("skAutoOffEnabled", s.auto_shutdown_enabled);
   setChk("skHideFriends", s.hide_friend_profiles);
+
+  if (data.clock) {
+    const cb = document.getElementById("skClockBadge");
+    if (cb) cb.textContent = `(${data.clock.iso})`;
+    const cd = document.getElementById("skClockDate");
+    const ct = document.getElementById("skClockTime");
+    if (cd && !cd.value) cd.value = data.clock.date || "";
+    if (ct && !ct.value) ct.value = data.clock.time || "";
+  }
+  if (data.wifi) {
+    const wb = document.getElementById("skWifiBadge");
+    if (wb) wb.textContent = `(${data.wifi.ssid} · ${data.wifi.ip})`;
+  }
 
   const intros = s.custom_intros || ["", "", ""];
   setVal("skIntro0", intros[0] || "");
@@ -2175,9 +2190,15 @@ function renderSkillsOverview(data) {
             <input type="checkbox" data-toggle-habit="${idx}" ${h.enabled ? "checked" : ""} />
             <span><strong>${escapeHtml(h.time)}</strong> · [${escapeHtml(h.action)}] ${escapeHtml(h.text || h.label)}</span>
           </label>
-          <button class="btn-danger btn-small" data-del-habit="${idx}">×</button>
+          <div class="btn-row">
+            <button class="btn-small" data-test-habit="${idx}" title="試播此定時提醒">▶</button>
+            <button class="btn-danger btn-small" data-del-habit="${idx}">×</button>
+          </div>
         </div>
       `).join("");
+      hl.querySelectorAll("[data-test-habit]").forEach((b) =>
+        b.addEventListener("click", () => runAtomSkill("habit_test", { idx: Number(b.dataset.testHabit) }))
+      );
       hl.querySelectorAll("[data-toggle-habit]").forEach((chk) =>
         chk.addEventListener("change", async () => {
           const idx = Number(chk.dataset.toggleHabit);
@@ -2275,6 +2296,9 @@ function wireSkillsTabEvents() {
   );
   document.querySelectorAll("[data-story]").forEach((btn) =>
     btn.addEventListener("click", () => runAtomSkill("story", { story_id: btn.dataset.story }))
+  );
+  document.querySelectorAll("[data-poetry]").forEach((btn) =>
+    btn.addEventListener("click", () => runAtomSkill("poetry", { style: btn.dataset.poetry }))
   );
   document.querySelectorAll("[data-quiz]").forEach((btn) =>
     btn.addEventListener("click", () => runAtomSkill("quiz", { category: btn.dataset.quiz }))
@@ -2415,6 +2439,8 @@ function wireSkillsTabEvents() {
         nap_enabled: !!document.getElementById("skNapEnabled")?.checked,
         nap_start: document.getElementById("skNapStart")?.value || "13:30",
         nap_end: document.getElementById("skNapEnd")?.value || "14:30",
+        auto_shutdown_enabled: !!document.getElementById("skAutoOffEnabled")?.checked,
+        auto_shutdown_time: document.getElementById("skAutoOffTime")?.value || "23:30",
         head_touch_mode: document.getElementById("skHeadTouchMode")?.value || "pet",
         silent_mode: !!document.getElementById("skSilentMode")?.checked,
         hide_friend_profiles: !!document.getElementById("skHideFriends")?.checked,
@@ -2500,6 +2526,54 @@ function wireSkillsTabEvents() {
       document.getElementById("skMailPass").value = "";
       toast("電郵收件設定已儲存！");
       refreshSkillsOverview();
+    });
+  }
+
+  // Clock Sync / Manual Clock Set / Safe Reboot & Shutdown / Wi-Fi Manager
+  const clkSync = document.getElementById("skClockSyncBtn");
+  if (clkSync) clkSync.addEventListener("click", () => runAtomSkill("clock_sync"));
+  const clkSet = document.getElementById("skClockSetBtn");
+  if (clkSet) {
+    clkSet.addEventListener("click", () => {
+      const date = document.getElementById("skClockDate")?.value || "";
+      const time = document.getElementById("skClockTime")?.value || "";
+      if (!date || !time) { toast("請選擇日期同時間"); return; }
+      runAtomSkill("clock_set", { date, time });
+    });
+  }
+  const rebBtn = document.getElementById("skRebootBtn");
+  if (rebBtn) {
+    rebBtn.addEventListener("click", () => {
+      if (confirm("確定要安全重新開機小飛俠嗎？")) runAtomSkill("power", { mode: "reboot" });
+    });
+  }
+  const offBtn = document.getElementById("skShutdownBtn");
+  if (offBtn) {
+    offBtn.addEventListener("click", () => {
+      if (confirm("確定要安全關機小飛俠嗎？")) runAtomSkill("power", { mode: "shutdown" });
+    });
+  }
+  const wifiScan = document.getElementById("skWifiScanBtn");
+  if (wifiScan) {
+    wifiScan.addEventListener("click", async () => {
+      toast("掃描附近 2.4G Wi-Fi 中...");
+      try {
+        const res = await api("/api/skills/wifi/scan");
+        const dl = document.getElementById("skWifiList");
+        const nets = res.networks || [];
+        if (dl) dl.innerHTML = nets.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+        toast(nets.length ? `搵到 ${nets.length} 個 Wi-Fi 網絡！請喺 SSID 欄揀選` : "未掃描到附近 Wi-Fi");
+      } catch (e) { toast(e.message); }
+    });
+  }
+  const wifiSave = document.getElementById("skWifiSaveBtn");
+  if (wifiSave) {
+    wifiSave.addEventListener("click", () => {
+      const ssid = document.getElementById("skWifiSsid")?.value.trim();
+      const psk = document.getElementById("skWifiPsk")?.value || "";
+      if (!ssid) { toast("請輸入 Wi-Fi SSID 名稱"); return; }
+      runAtomSkill("wifi_save", { ssid, psk });
+      document.getElementById("skWifiPsk").value = "";
     });
   }
 }

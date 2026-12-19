@@ -807,6 +807,8 @@
                 <button class="btn-secondary" data-story="rakugo_kanazuchi">🔨 落語《孤寒鬼鐵鎚》</button>
                 <button class="btn-secondary" data-story="book_astro_birth">📘 繪本《阿童木誕生》</button>
                 <button class="btn-secondary" data-story="book_tortoise_hare">📗 繪本《龜兔賽跑》</button>
+                <button class="btn-secondary" data-poetry="hyakunin">📜 百人一首朗誦</button>
+                <button class="btn-secondary" data-poetry="tang">🏮 廣東話唐詩</button>
               </div>
 
               <div class="card-head" style="margin-top:14px;">
@@ -950,6 +952,7 @@
                 <label>活動時間 結束 <input id="skActiveEnd" type="time" value="22:30" /></label>
                 <label>午睡開始 (お昼寝) <input id="skNapStart" type="time" value="13:30" /></label>
                 <label>午睡結束 <input id="skNapEnd" type="time" value="14:30" /></label>
+                <label>自動關機時間 (OFF設定) <input id="skAutoOffTime" type="time" value="23:30" /></label>
                 <label>摸頭感應 (POT センサー)
                   <select id="skHeadTouchMode">
                     <option value="pet">摸頭撒嬌回應</option>
@@ -960,6 +963,7 @@
                 <div style="display:flex;flex-direction:column;justify-content:center;gap:6px;">
                   <label class="inline-check"><input type="checkbox" id="skSilentMode" /> 🔇 靜音模式 (Silent Mode)</label>
                   <label class="inline-check"><input type="checkbox" id="skNapEnabled" /> 😴 啟用午睡時段</label>
+                  <label class="inline-check"><input type="checkbox" id="skAutoOffEnabled" /> ⏻ 啟用定時自動關機</label>
                   <label class="inline-check"><input type="checkbox" id="skHideFriends" /> 🔒 保密朋友資料</label>
                 </div>
               </div>
@@ -1040,6 +1044,37 @@
                   </label>
                 </div>
                 <button id="skSaveMailBtn" class="btn-small" style="margin-top:6px;">💾 Save Email Inbox</button>
+              </details>
+
+              <details class="locked-details" style="margin-top:8px;">
+                <summary>⏰ Clock Setting &amp; Power Control (時計設定・安全關機) <span id="skClockBadge" class="muted"></span></summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <label>日期 Date <input id="skClockDate" type="date" /></label>
+                  <label>時間 Time <input id="skClockTime" type="time" /></label>
+                </div>
+                <div class="btn-row" style="margin-top:8px;flex-wrap:wrap;">
+                  <button id="skClockSyncBtn" class="btn-accent btn-small">🔄 立即網上校時</button>
+                  <button id="skClockSetBtn" class="btn-small">🕒 手動校準時間 (離線用)</button>
+                  <button id="skRebootBtn" class="btn-secondary btn-small">↻ 安全重啟</button>
+                  <button id="skShutdownBtn" class="btn-danger btn-small">⏻ 安全關機</button>
+                </div>
+              </details>
+
+              <details class="locked-details" style="margin-top:8px;">
+                <summary>📶 Wi-Fi Manager (2.4G 網絡設定 · 免拆記憶卡) <span id="skWifiBadge" class="muted"></span></summary>
+                <div class="form-grid" style="margin-top:8px;">
+                  <label>2.4 GHz Wi-Fi SSID
+                    <input id="skWifiSsid" type="text" placeholder="輸入或掃描 Wi-Fi 名稱" list="skWifiList" />
+                    <datalist id="skWifiList"></datalist>
+                  </label>
+                  <label>Wi-Fi 密碼 Password
+                    <input id="skWifiPsk" type="password" placeholder="Wi-Fi 密碼" />
+                  </label>
+                </div>
+                <div class="btn-row" style="margin-top:8px;">
+                  <button id="skWifiScanBtn" class="btn-small">🔍 掃描附近 Wi-Fi</button>
+                  <button id="skWifiSaveBtn" class="btn-primary btn-small">💾 儲存 Wi-Fi (重啟生效)</button>
+                </div>
               </details>
             </div>
           </div>

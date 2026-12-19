@@ -264,6 +264,48 @@ PROACTIVE_REMARKS_YUE = [
     "小飛俠喺度陪緊你！不如我擺個阿童木甫士畀你睇？",
 ]
 
+HYAKUNIN_ISSHU = [
+    {
+        "num": 1, "author": "天智天皇",
+        "jp": "秋の田の かりほの庵の 苫をあらみ わが衣手は 露にぬれつつ",
+        "yue": "第一首，天智天皇《百人一首》名句：秋收稻田旁邊嘅簡陋草屋，屋頂編得疏疏落落，夜晚露水滲入嚟整濕晒我隻衣袖。呢首詩表達君主體恤農民收割辛勞嘅溫暖心情！",
+    },
+    {
+        "num": 2, "author": "持統天皇",
+        "jp": "春すぎて 夏来にけらし 白妙の 衣ほすてふ 天の香具山",
+        "yue": "第二首，持統天皇《百人一首》：春天啱啱過去，夏天已經靜靜嚟到啦！遠望天香具山，見到白雪雪嘅夏衣曬滿山頭，真係清爽又充滿生氣！",
+    },
+    {
+        "num": 9, "author": "小野小町",
+        "jp": "花の色は うつりにけりな いたづらに わが身よにふる ながめせしまに",
+        "yue": "第九首，小野小町《百人一首》名句：櫻花美麗嘅顏色喺連綿春雨之中悄悄褪色，就好似我望住雨景發呆之間，青春光陰亦都靜靜流逝。提醒我哋要珍惜每一日呀！",
+    },
+    {
+        "num": 17, "author": "在原業平",
+        "jp": "ちはやぶる 神代もきかず 竜田川 からくれなゐに 水くくるとは",
+        "yue": "第十七首，在原業平《百人一首》名句：連神話時代都未聽過咁震撼嘅靚景——龍田川上面飄滿火紅楓葉，好似幫成條河染咗一片鮮紅紮染一樣！",
+    },
+    {
+        "num": 33, "author": "紀友則",
+        "jp": "ひさかたの 光のどけき 春の日に しづ心なく 花の散るらむ",
+        "yue": "第三十三首，紀友則《百人一首》：喺陽光咁和煦溫柔嘅春日裡面，點解櫻花花瓣好似心急咁紛紛飄落呢？好有詩意呀！",
+    },
+    {
+        "num": 77, "author": "崇德院",
+        "jp": "瀬をはやみ 岩にせかるる 滝川の われても末に あはむとぞ思ふ",
+        "yue": "第七十七首，崇德院《百人一首》浪漫名句：湍急嘅溪水撞到大石頭雖然暫時一分為二，但係流到最後始終會再次匯合！寓意有緣人點都會重逢！",
+    },
+]
+
+TANG_POEMS = [
+    {"title": "靜夜思", "author": "李白", "lines": "床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。", "note": "李白最經典嘅思鄉詩，望住月亮就會諗起屋企人！"},
+    {"title": "春曉", "author": "孟浩然", "lines": "春眠不覺曉，處處聞啼鳥。夜來風雨聲，花落知多少。", "note": "春天瞓到自然醒，聽到雀仔吱吱叫，真係好寫意！"},
+    {"title": "登鸛雀樓", "author": "王之渙", "lines": "白日依山盡，黃河入海流。欲窮千里目，更上一層樓。", "note": "想睇得更遠，就要繼續努力更上一層樓！小飛俠同你一齊加油！"},
+    {"title": "憫農", "author": "李紳", "lines": "鋤禾日當午，汗滴禾下土。誰知盤中餐，粒粒皆辛苦。", "note": "每一粒飯都係農夫辛辛苦苦種出嚟，食飯要珍惜唔好浪費呀！"},
+    {"title": "詠鵝", "author": "駱賓王", "lines": "鵝，鵝，鵝，曲項向天歌。白毛浮綠水，紅掌撥清波。", "note": "白鵝彎住條頸向天唱歌，畫面好生動可愛！"},
+    {"title": "江雪", "author": "柳宗元", "lines": "千山鳥飛絕，萬徑人蹤滅。孤舟簑笠翁，獨釣寒江雪。", "note": "大雪紛飛嘅江面上面，只有一位漁翁靜靜垂釣，意境好清靜！"},
+]
+
 
 def _hk_now():
     return datetime.datetime.now(HK_TZ)
@@ -393,6 +435,8 @@ class AtomSkillsManager(object):
             "nap_enabled": False,           # お昼寝の時間
             "nap_start": "13:30",
             "nap_end": "14:30",
+            "auto_shutdown_enabled": False, # 起動・OFF設定 (自動關機時間)
+            "auto_shutdown_time": "23:30",
             "hide_friend_profiles": False,  # ともだちのプロフィールを内緒にする
             "head_touch_mode": "pet",       # pet | cancel | silent
             "custom_intros": [
@@ -576,11 +620,13 @@ class AtomSkillsManager(object):
                 s["silent_mode"] = bool(body["silent_mode"])
             if body.get("talkativeness") in ("high", "normal", "low"):
                 s["talkativeness"] = body["talkativeness"]
-            for tk in ("active_start", "active_end", "nap_start", "nap_end"):
+            for tk in ("active_start", "active_end", "nap_start", "nap_end", "auto_shutdown_time"):
                 if tk in body and re.match(r"^\d{2}:\d{2}$", str(body[tk]).strip()):
                     s[tk] = str(body[tk]).strip()
             if "nap_enabled" in body and body["nap_enabled"] is not None:
                 s["nap_enabled"] = bool(body["nap_enabled"])
+            if "auto_shutdown_enabled" in body and body["auto_shutdown_enabled"] is not None:
+                s["auto_shutdown_enabled"] = bool(body["auto_shutdown_enabled"])
             if "hide_friend_profiles" in body and body["hide_friend_profiles"] is not None:
                 s["hide_friend_profiles"] = bool(body["hide_friend_profiles"])
             if body.get("head_touch_mode") in ("pet", "cancel", "silent"):
@@ -1483,7 +1529,7 @@ class AtomSkillsManager(object):
         st.broadcast("media", {"media": dict(st._media_now)})
         return {"ok": True, "track": chosen}
 
-    # ---- 9. Custom Self-Introduction (自己紹介) ----
+    # ---- 9. Custom Self-Introduction (自己紹介) & Poetry (百人一首 / 唐詩) ----
 
     def speak_custom_intro(self, idx=None):
         intros = [x for x in (self.settings.get("custom_intros") or []) if str(x).strip()]
@@ -1495,6 +1541,168 @@ class AtomSkillsManager(object):
             text = random.choice(intros)
         tts = self._say(text, expression="happy", eye_preset="cyan", motion_id="wave_hello")
         return {"text": text, "reply_yue": text, "tts": tts}
+
+    def recite_poetry(self, style="hyakunin"):
+        st_name = str(style or "hyakunin").strip().lower()
+        if st_name == "tang":
+            p = random.choice(TANG_POEMS)
+            reply = "小飛俠唐詩朗誦！{0}《{1}》：{2} {3}".format(p["author"], p["title"], p["lines"], p["note"])
+            tts = self._say(reply, expression="happy", eye_preset="yellow", motion_id="bow_polite")
+            return {"style": "tang", "poem": p, "reply_yue": reply, "tts": tts}
+        p = random.choice(HYAKUNIN_ISSHU)
+        reply = "小飛俠原裝《百人一首》時間！{0}".format(p["yue"])
+        tts = self._say(reply, expression="happy", eye_preset="pink", motion_id="bow_polite")
+        return {"style": "hyakunin", "poem": p, "reply_yue": reply, "tts": tts}
+
+    def test_periodic_habit(self, idx=0):
+        pts = list(self.settings.get("periodic_tasks") or [])
+        if not pts or idx < 0 or idx >= len(pts):
+            raise ValueError("Habit not found")
+        pt = pts[idx]
+        act = pt.get("action", "speak")
+        if act == "weather":
+            return self.get_live_weather()
+        if act == "news":
+            return self.get_rss_news()
+        if act == "radio_taiso":
+            self.studio.play_factory_dance("radio_taiso_orig")
+            return {"reply_yue": "開始試播原裝廣播體操！"}
+        if act == "atom_pose":
+            return self.do_atom_pose()
+        txt = pt.get("text") or pt.get("label") or "定時提醒時間到啦！"
+        tts = self._say(txt, expression="happy", eye_preset="yellow", motion_id="wave_hello")
+        return {"reply_yue": txt, "tts": tts}
+
+    # ---- 9b. System Clock (時計設定), Power Off/Reboot (OFF設定) & Wi-Fi Manager (インターネット接続) ----
+
+    def get_system_clock(self):
+        now = _hk_now()
+        return {
+            "iso": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "date": now.strftime("%Y-%m-%d"),
+            "time": now.strftime("%H:%M"),
+            "timezone": "Asia/Hong_Kong (UTC+8)",
+        }
+
+    def set_clock_manual(self, date_str, time_str):
+        d = str(date_str or "").strip()
+        t = str(time_str or "").strip()
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", d) or not re.match(r"^\d{2}:\d{2}(:\d{2})?$", t):
+            raise ValueError("Invalid date/time format (expected YYYY-MM-DD and HH:MM)")
+        if len(t) == 5:
+            t += ":00"
+        full = "{0} {1}".format(d, t)
+        import subprocess
+        try:
+            subprocess.run(["/bin/date", "-s", full], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=4)
+        except Exception:
+            pass
+        reply = "好呀！已經幫你將小飛俠個時鐘校準到 {0} 啦！".format(full)
+        tts = self._say(reply, expression="happy", eye_preset="white", motion_id="nod_yes")
+        return {"clock": self.get_system_clock(), "reply_yue": reply, "tts": tts}
+
+    def power_action(self, mode="shutdown"):
+        m = str(mode or "shutdown").strip().lower()
+        if m not in ("shutdown", "reboot"):
+            raise ValueError("mode must be shutdown or reboot")
+        msg = "晚安啦！小飛俠準備安全關機休息，聽日見呀！" if m == "shutdown" else "收到！小飛俠準備安全重新開機，一陣間見呀！"
+        self._say(msg, expression="sleepy", eye_preset="off", motion_id="bow_polite")
+        def _do_power():
+            time.sleep(4.2)
+            try:
+                self.studio.stop_factory_media()
+                if self.studio._hw_enabled:
+                    self.studio.actuator.relax_all()
+            except Exception:
+                pass
+            import subprocess
+            cmd = ["/sbin/poweroff"] if m == "shutdown" else ["/sbin/reboot"]
+            try:
+                subprocess.Popen(cmd)
+            except Exception:
+                pass
+        threading.Thread(target=_do_power, daemon=True).start()
+        return {"ok": True, "mode": m, "reply_yue": msg}
+
+    def get_wifi_status(self):
+        import subprocess
+        ssid = ""
+        ip = ""
+        signal = ""
+        iface = "wlan0"
+        for cand in ("wlan0", "ra0"):
+            try:
+                r = subprocess.run(["/sbin/iwgetid", cand, "-r"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
+                s = (r.stdout or b"").decode("utf-8", "replace").strip()
+                if s:
+                    ssid = s
+                    iface = cand
+                    break
+            except Exception:
+                pass
+        try:
+            r_ip = subprocess.run(["/sbin/ifconfig", iface], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
+            txt = (r_ip.stdout or b"").decode("utf-8", "replace")
+            m_ip = re.search(r"inet (?:addr:)?(\d+\.\d+\.\d+\.\d+)", txt)
+            if m_ip:
+                ip = m_ip.group(1)
+        except Exception:
+            pass
+        try:
+            r_iw = subprocess.run(["/sbin/iwconfig", iface], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
+            txt = (r_iw.stdout or b"").decode("utf-8", "replace")
+            m_sig = re.search(r"(?:Signal level|Link Quality)[=:]\s*([^\s]+(?:\s*dBm)?)", txt)
+            if m_sig:
+                signal = m_sig.group(1)
+        except Exception:
+            pass
+        return {"interface": iface, "ssid": ssid or "(offline / simulator)", "ip": ip or "127.0.0.1", "signal": signal}
+
+    def scan_wifi_networks(self):
+        import subprocess
+        ssids = []
+        for cand in ("wlan0", "ra0"):
+            try:
+                r = subprocess.run(["/sbin/iwlist", cand, "scan"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8)
+                txt = (r.stdout or b"").decode("utf-8", "replace")
+                for m in re.finditer(r'ESSID:"([^"]+)"', txt):
+                    name = m.group(1).strip()
+                    if name and name not in ssids:
+                        ssids.append(name)
+                if ssids:
+                    break
+            except Exception:
+                pass
+        return {"networks": ssids[:25]}
+
+    def save_wifi_network(self, ssid, psk):
+        s_clean = str(ssid or "").strip()
+        p_clean = str(psk or "").strip()
+        if not s_clean:
+            raise ValueError("Wi-Fi SSID is required")
+        if any(c in s_clean for c in ('"', "\n", "\r")) or any(c in p_clean for c in ('"', "\n", "\r")):
+            raise ValueError("Invalid characters in SSID or password")
+        block = (
+            '\nnetwork={\n'
+            '    ssid="' + s_clean + '"\n'
+            + ('    psk="' + p_clean + '"\n    key_mgmt=WPA-PSK\n' if p_clean else '    key_mgmt=NONE\n')
+            + '}\n'
+        )
+        updated = []
+        for conf in ("/etc/wpa_supplicant.conf", "/etc/wpa_supplicant/wpa_supplicant.conf"):
+            if os.path.exists(conf):
+                try:
+                    cur = open(conf, "r", encoding="utf-8", errors="replace").read()
+                    # Replace existing block for same SSID or append
+                    cur = re.sub(r'\n?network\s*=\s*\{[^}]*ssid="' + re.escape(s_clean) + r'"[^}]*\}\s*', "\n", cur)
+                    with open(conf, "w", encoding="utf-8") as f:
+                        f.write(cur.rstrip() + "\n" + block)
+                    updated.append(conf)
+                except Exception:
+                    pass
+        reply = "已將 2.4G Wi-Fi「{0}」儲存落小飛俠設定檔！下次重啟就會自動連線，唔使拆記憶卡啦！".format(s_clean)
+        tts = self._say(reply, expression="happy", eye_preset="white", motion_id="nod_yes")
+        return {"ok": True, "ssid": s_clean, "updated_files": updated, "reply_yue": reply, "tts": tts}
 
     # ---- 10. Unified Cantonese Voice Command Router for ALL Restored ATOM Skills ----
 
@@ -1625,6 +1833,31 @@ class AtomSkillsManager(object):
             cat = "sports" if any(w in low for w in ("運動", "體育", "sport")) else ("astro" if any(w in low for w in ("阿童木", "小飛俠", "astro")) else "hk_geo")
             res = self.start_quiz(cat)
             return {"reply_yue": res["reply_yue"], "mode": "skill_quiz", "tool_events": [{"tool": "start_quiz", "category": cat}], "tts": res["tts"]}
+
+        # Voice "Remember my name" (ロボットゆうえんち Video #8: 自分の名前を覚えてくれます)
+        m_name = re.search(r"(?:記住我(?:叫|係|個名係)|我個名(?:叫|係)|你可以叫我)([^:：\s，,。！？!]{1,12})", raw)
+        if m_name:
+            uname = m_name.group(1).strip()
+            existing = self.find_friend_in_text(uname)
+            if existing:
+                self.bump_friend_intimacy(existing["id"], delta=5)
+                reply = "我記得你呀，{0}！好開心又見到你，我哋親密度已經去到 {1}% 啦！".format(uname, existing.get("intimacy", 30))
+            else:
+                try:
+                    self.save_friend({"name": uname, "nickname": uname, "likes": "小飛俠嘅好朋友"})
+                    reply = "好呀！我已經記住你叫{0}，仲加入咗我嘅好朋友名冊啦！以後請多多指教，{0}！".format(uname)
+                except Exception:
+                    reply = "好呀，我記住你叫{0}啦！很高興認識你呀！".format(uname)
+            tts = self._say(reply, expression="excited", eye_preset="pink", motion_id="wave_hello")
+            return {"reply_yue": reply, "mode": "skill_remember_name", "tool_events": [{"tool": "remember_name", "name": uname}], "tts": tts}
+
+        # Classical Poetry: Hyakunin Isshu (百人一首) & Cantonese Tang Poems (唐詩)
+        if any(w in low for w in ("百人一首", "和歌", "日本詩", "hyakunin")):
+            res = self.recite_poetry("hyakunin")
+            return {"reply_yue": res["reply_yue"], "mode": "skill_poetry", "tool_events": [{"tool": "recite_poetry", "style": "hyakunin"}], "tts": res["tts"]}
+        if any(w in low for w in ("唐詩", "背詩", "讀詩", "讀首詩", "吟詩", "詩詞", "poem")):
+            res = self.recite_poetry("tang")
+            return {"reply_yue": res["reply_yue"], "mode": "skill_poetry", "tool_events": [{"tool": "recite_poetry", "style": "tang"}], "tts": res["tts"]}
 
         # Storybooks & 3 Classic Rakugo Tales (絵本・落語)
         if "壽限無" in raw or "寿限無" in raw:
@@ -1768,6 +2001,14 @@ class AtomSkillsManager(object):
                     if fkey not in self._last_fired_keys:
                         self._last_fired_keys[fkey] = time.time()
                         self.sing_happy_birthday(f.get("nickname") or f.get("name"))
+
+        # 3b. Scheduled Auto-Shutdown (起動・OFF設定)
+        if self.settings.get("auto_shutdown_enabled") and self.settings.get("auto_shutdown_time") == hm:
+            fkey = "auto_off|{0}|{1}".format(today_s, hm)
+            if fkey not in self._last_fired_keys:
+                self._last_fired_keys[fkey] = time.time()
+                self.power_action("shutdown")
+                return
 
         # 4. Gentle proactive chat (話しかけの積極性) when NOT silent & within active hours
         if not self.settings.get("silent_mode") and self.is_within_active_hours():
