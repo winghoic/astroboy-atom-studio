@@ -1169,11 +1169,16 @@ class ActuatorSession:
             self._schedule_auto_relax()
             return sec_out
 
-    def drive_sync_batch(self, servo_angles, duration_sec=3.0, enable_all_torque=True):
+    def drive_sync_batch(self, servo_angles, duration_sec=3.0, enable_all_torque=True, compliance=None):
         """
         Launch a tight, lockstep single-write batch of verified xmosStub Drive Option 0 commands
-        (1 -> 0 -> <id 2..19> -> <deg*10> -> <10ms_ticks> -> 0) after enabling torque on all 18 servos.
+        (1 -> 0 -> <id 2..19> -> <deg*10> -> <10ms_ticks> -> <0|1 [mp mn sp sn punch]>)
+        after optionally enabling torque on all 18 servos.
         Note: xmosStub `sec?` is in 10ms ticks (100 = 1.0s, 300 = 3.0s).
+        When `compliance` is a 5-tuple (margin_p, margin_n, slope_p, slope_n, punch),
+        uses xmosStub dynamic setting=1 (verified at 0x24248..0x24b1c) so sit-down uses
+        Kodansha's soft hydraulic-like damping (30,30,30,30,180) with zero backlash shaking,
+        and stand-up restores crisp standing compliance (2,2,8,8,180).
         """
         ticks = max(20, min(600, int(round(float(duration_sec) * 100.0))))
         with self._lock:
@@ -1203,12 +1208,21 @@ class ActuatorSession:
             if not cmds:
                 return {"ok": True, "count": 0}
 
-            d_batch = "".join(
-                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, ticks)
-                for sid, ang_tenth in cmds
-            ).encode("ascii")
+            if compliance is not None:
+                mp, mn, sp, sn, punch = [int(x) for x in compliance]
+                d_batch = "".join(
+                    "1\n0\n{0}\n{1}\n{2}\n1\n{3}\n{4}\n{5}\n{6}\n{7}\n".format(
+                        sid, ang_tenth, ticks, mp, mn, sp, sn, punch
+                    )
+                    for sid, ang_tenth in cmds
+                ).encode("ascii")
+            else:
+                d_batch = "".join(
+                    "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, ticks)
+                    for sid, ang_tenth in cmds
+                ).encode("ascii")
             os.write(self._master, d_batch)
-            _, ok_d = self._read_count(b"cmd???", len(cmds), timeout=max(2.5, 0.4 * len(cmds)))
+            _, ok_d = self._read_count(b"cmd???", len(cmds), timeout=max(2.5, 0.45 * len(cmds)))
             if not ok_d:
                 self.close()
                 raise RuntimeError("xmosStub desync during sync posture batch")
@@ -1216,7 +1230,13 @@ class ActuatorSession:
                 self._last_hw_angles[sid] = ang_tenth
             self._last_move_ts = time.time()
             self._schedule_auto_relax()
-            return {"ok": True, "count": len(cmds), "ticks_10ms": ticks, "sec": float(ticks) / 100.0}
+            return {
+                "ok": True,
+                "count": len(cmds),
+                "ticks_10ms": ticks,
+                "sec": float(ticks) / 100.0,
+                "compliance": list(compliance) if compliance is not None else None,
+            }
 
     def drive_atomic_posture(self, sub_cmd, enable_torque=True):
         """
@@ -2885,12 +2905,12 @@ class AtomStandaloneStudio:
     def _run_flatfoot_posture(self, hip_deg, knee_deg, ankle_deg, duration_sec, target_posture):
         """
         Execute Kodansha ATOM's true flat-foot vertical-torso Stand Up / Sit Down kinematics
-        (modeled directly on YouTube KAM-9pOyD0o @ 9:41-9:42 & 10:02-10:04 + hardware-verified IDs 10..19):
-          1. Arms hang vertically at sides with slight outward clearance (shoulder_pitch=0, roll=+14, elbow=+16)
-             and hips/ankles stay completely level laterally (hip_roll=0, ankle_roll=0).
-          2. All 6 leg pitch servos (ankles 13/18, knees 12/17, hips 11/16) launch together in ONE
-             single-write batch over `duration_sec` seconds so hip(t)+knee(t)+ankle(t) keeps the torso
-             upright and both red boots 100% flat on the floor at every millisecond—no stops, no wobbles!
+        modeled directly on Kodansha's factory m_sitdown_000.act / m_standup_0000.act + hardware-verified IDs 10..19:
+          - Sit Down uses Kodansha's soft servo compliance (margin=30, slope=30, punch=180) + forward arm
+            counterbalance (+25 deg) over 1.5s so gravity descent is silky-smooth with zero backlash shaking,
+            followed by a gentle 0.45s ultra-soft settle (margin=50) into natural equilibrium and immediate torque OFF.
+          - Stand Up explicitly restores crisp standing compliance (margin=2, slope=8, punch=180) on all 6 leg
+            pitch servos so ATOM rises smoothly and holds a rock-solid vertical stance.
         """
         self._touch_activity()
         if self.estop_active:
@@ -2901,12 +2921,16 @@ class AtomStandaloneStudio:
         self.stop_factory_media()
         self.actuator.keep_standing_torque = True
 
-        # Step 1: Neutralize upper body & lateral rolls so arms clear thighs and feet stay flat
+        is_sit = (target_posture == "seated")
+        # Step 1: Prep upper body & lateral rolls (arms forward +25 deg counterbalance during sit-down, like m_sitdown_000.act)
         prep_ui = {
             "head_pitch": 0.0, "head_yaw": 0.0,
-            "r_shoulder_pitch": 0.0, "l_shoulder_pitch": 0.0,
-            "r_shoulder_roll": 14.0, "l_shoulder_roll": 14.0,
-            "r_elbow_pitch": 16.0, "l_elbow_pitch": 16.0,
+            "r_shoulder_pitch": 25.0 if is_sit else 0.0,
+            "l_shoulder_pitch": 25.0 if is_sit else 0.0,
+            "r_shoulder_roll": 12.0 if is_sit else 14.0,
+            "l_shoulder_roll": 12.0 if is_sit else 14.0,
+            "r_elbow_pitch": 20.0 if is_sit else 16.0,
+            "l_elbow_pitch": 20.0 if is_sit else 16.0,
             "l_hip_roll": 0.0, "r_hip_roll": 0.0,
             "l_ankle_roll": 0.0, "r_ankle_roll": 0.0,
         }
@@ -2917,21 +2941,30 @@ class AtomStandaloneStudio:
                 prep_hw[int(spec["servo_id"])] = round(self._to_robot_angle(jname, ui_val), 1)
 
         # Step 2: Symmetric 6-servo continuous pitch trajectory (IDs 11/16 hip, 12/17 knee, 13/18 ankle)
+        if is_sit:
+            # Stage 2a: Soft damped descent just kissing the seated rest (matches m_sitdown_000.act _DTPOSE:23:8)
+            descent_hip, descent_knee, descent_ankle = -84.0, 130.0, -57.5
+            leg_compliance = (30, 30, 30, 30, 180)
+        else:
+            descent_hip, descent_knee, descent_ankle = float(hip_deg), float(knee_deg), float(ankle_deg)
+            # Explicitly restore crisp standing compliance (matches m_standup_0000.act)
+            leg_compliance = (2, 2, 8, 8, 180)
+
         leg_ui = {
-            "l_hip_pitch": float(hip_deg), "r_hip_pitch": float(hip_deg),
-            "l_knee_pitch": float(knee_deg), "r_knee_pitch": float(knee_deg),
-            "l_ankle_pitch": float(ankle_deg), "r_ankle_pitch": float(ankle_deg),
+            "l_hip_pitch": descent_hip, "r_hip_pitch": descent_hip,
+            "l_knee_pitch": descent_knee, "r_knee_pitch": descent_knee,
+            "l_ankle_pitch": descent_ankle, "r_ankle_pitch": descent_ankle,
         }
         leg_hw = {
-            11: float(hip_deg),   16: float(hip_deg),
-            12: float(knee_deg),  17: float(knee_deg),
-            13: float(ankle_deg), 18: float(ankle_deg),
+            11: descent_hip,   16: descent_hip,
+            12: descent_knee,  17: descent_knee,
+            13: descent_ankle, 18: descent_ankle,
         }
 
         hw_res = {}
         # Mute pelvis speaker sink during seated transition to prevent servo PWM EMI noise in speaker
         muted_for_sit = False
-        if self._hw_enabled and target_posture == "seated":
+        if self._hw_enabled and is_sit:
             try:
                 _run(["/usr/bin/pacmd", "set-sink-mute", "alsa_output.platform-soc_sound.analog-stereo", "1"], timeout=2)
                 muted_for_sit = True
@@ -2946,19 +2979,52 @@ class AtomStandaloneStudio:
                         pass
                 if not self.estop_active:
                     if self._hw_enabled:
-                        hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
+                        hw_res["prep"] = self.actuator.drive_sync_batch(
+                            prep_hw, duration_sec=0.6, enable_all_torque=True
+                        )
                     self.pose.update(prep_ui)
                     self.broadcast("pose")
-                    self._wait_interruptible(0.85)
+                    self._wait_interruptible(0.65)
                 if not self.estop_active:
                     if self._hw_enabled:
-                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
+                        hw_res["legs"] = self.actuator.drive_sync_batch(
+                            leg_hw, duration_sec=float(duration_sec), enable_all_torque=False, compliance=leg_compliance
+                        )
                     self.pose.update(leg_ui)
                     self.broadcast("pose")
-                    self._wait_interruptible(float(duration_sec) + 0.35)
-                if not self.estop_active and target_posture == "seated":
+                    self._wait_interruptible(float(duration_sec) + 0.15)
+                if not self.estop_active and is_sit:
+                    # Stage 2b: Ultra-soft settle into natural resting equilibrium + arms back to neutral (matches m_sitdown_000.act _DTPOSE:51:5)
+                    settle_ui = {
+                        "r_shoulder_pitch": 0.0, "l_shoulder_pitch": 0.0,
+                        "r_shoulder_roll": 10.0, "l_shoulder_roll": 10.0,
+                        "r_elbow_pitch": 15.0, "l_elbow_pitch": 15.0,
+                        "l_hip_pitch": float(hip_deg), "r_hip_pitch": float(hip_deg),
+                        "l_knee_pitch": float(knee_deg), "r_knee_pitch": float(knee_deg),
+                        "l_ankle_pitch": float(ankle_deg), "r_ankle_pitch": float(ankle_deg),
+                    }
+                    settle_legs_hw = {
+                        11: float(hip_deg),   16: float(hip_deg),
+                        12: float(knee_deg),  17: float(knee_deg),
+                        13: float(ankle_deg), 18: float(ankle_deg),
+                    }
+                    settle_arms_hw = {}
+                    for jname in ("r_shoulder_pitch", "l_shoulder_pitch", "r_shoulder_roll", "l_shoulder_roll", "r_elbow_pitch", "l_elbow_pitch"):
+                        spec = self.joint_by_name.get(jname)
+                        if spec:
+                            settle_arms_hw[int(spec["servo_id"])] = round(self._to_robot_angle(jname, settle_ui[jname]), 1)
+                    if self._hw_enabled:
+                        hw_res["settle_legs"] = self.actuator.drive_sync_batch(
+                            settle_legs_hw, duration_sec=0.45, enable_all_torque=False, compliance=(50, 50, 30, 30, 180)
+                        )
+                        hw_res["settle_arms"] = self.actuator.drive_sync_batch(
+                            settle_arms_hw, duration_sec=0.45, enable_all_torque=False
+                        )
+                    self.pose.update(settle_ui)
+                    self.broadcast("pose")
+                    self._wait_interruptible(0.55)
                     self.actuator.keep_standing_torque = False
-                    # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates 12s stall buzz & EMI!
+                    # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates post-sit stall buzz & EMI!
                     if self._hw_enabled:
                         try:
                             self.actuator.set_torque([], False, upper_body_only=False)
@@ -2967,7 +3033,7 @@ class AtomStandaloneStudio:
 
             if not self.estop_active:
                 self.posture = target_posture
-                if target_posture == "seated":
+                if is_sit:
                     self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
                     self.actuator.keep_standing_torque = False
                 else:
@@ -2992,10 +3058,10 @@ class AtomStandaloneStudio:
 
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 3 秒慢速企直）..."
+        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 穩定企直）..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (3s 慢速連續平衡)"})
-        res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=3, target_posture="standing")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (2.2s 原廠剛性平衡)"})
+        res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=2.2, target_posture="standing")
         if not self.estop_active:
             self.speech_caption = "🧍 企好啦！穩穩陣陣準備好跳舞！"
             self.broadcast("expression")
@@ -3003,9 +3069,9 @@ class AtomStandaloneStudio:
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 3 秒慢速蹲坐）..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速連續平衡 + 自動放鬆)"})
-        res = self._run_flatfoot_posture(-88.0, 135.5, -61.0, duration_sec=3, target_posture="seated")
+        self.speech_caption = "🪑 柔順坐低中（雙臂前傾平衡 · 原廠柔順阻尼）..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "柔順阻尼坐低 (1.5s 原廠柔順參數 + 自動放鬆)"})
+        res = self._run_flatfoot_posture(-88.0, 135.5, -61.0, duration_sec=1.5, target_posture="seated")
         if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")
