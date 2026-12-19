@@ -118,8 +118,15 @@ EOF
 case "$1" in
     start)
         echo "Starting ATOM Standalone Studio..."
-        # Ensure servo rail is powered on and built-in USB mic is unmuted
+        # Ensure servo rail is powered on, PulseAudio never idle-exits, I2S amp is ON, and USB mic is unmuted
         /home/share/palro/bin/tools/STM32Tool -61 >/dev/null 2>&1 || true
+        if ! pidof pulseaudio >/dev/null 2>&1; then
+            /usr/bin/pulseaudio --daemonize=yes --exit-idle-time=-1 >/dev/null 2>&1 || true
+            sleep 1
+        fi
+        /bin/sh /root/sound_on.sh >/dev/null 2>&1 &
+        /usr/bin/pacmd set-default-sink alsa_output.platform-soc_sound.analog-stereo >/dev/null 2>&1 || true
+        /usr/bin/pacmd set-sink-mute alsa_output.platform-soc_sound.analog-stereo 0 >/dev/null 2>&1 || true
         /usr/bin/amixer -c 2 sset Mic 44 cap >/dev/null 2>&1 || true
         # Ensure port 8080 is allowed
         iptables -C INPUT -p tcp --dport 8080 -j ACCEPT >/dev/null 2>&1 || \

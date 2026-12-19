@@ -2379,26 +2379,55 @@ class AtomStandaloneStudio:
         self.broadcast("media", {"media": self._media_now})
         return {"ok": True, "now_playing": None}
 
-    def _spawn_gst_media(self, filepath, with_video=False):
+    def _ensure_speaker_ready(self):
+        """Ensure PulseAudio stays running (no idle exit) and ATOM's I2S amp (I2C 0x34) is active."""
         try:
-            _run(["pacmd", "set-sink-volume", PA_SINK, "54000"], timeout=2)
+            r_pa = _run(["pidof", "pulseaudio"], timeout=2)
+            if r_pa.returncode != 0:
+                subprocess.Popen(
+                    ["/usr/bin/pulseaudio", "--daemonize=yes", "--exit-idle-time=-1"],
+                    env=SAPIE_ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                time.sleep(1.2)
         except Exception:
             pass
+        try:
+            if os.path.exists("/usr/sbin/i2cget"):
+                r_i2c = _run(["/usr/sbin/i2cget", "-y", "1", "0x34", "0x00", "w"], timeout=2)
+                reg = (r_i2c.stdout or b"").decode("ascii", "ignore").strip().lower()
+                if len(reg) >= 4 and reg[3] != "f" and os.path.exists("/root/sound_on.sh"):
+                    env = dict(SAPIE_ENV)
+                    env["PATH"] = "/sbin:/usr/sbin:/bin:/usr/bin"
+                    subprocess.run(["/bin/sh", "/root/sound_on.sh"], env=env, timeout=18,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        try:
+            pa_vol = str(self.skills.get_pa_volume()) if hasattr(self, "skills") else "54000"
+            _run(["pacmd", "set-default-sink", PA_SINK], timeout=2)
+            _run(["pacmd", "set-sink-mute", PA_SINK, "0"], timeout=2)
+            _run(["pacmd", "set-sink-volume", PA_SINK, pa_vol], timeout=2)
+        except Exception:
+            pass
+
+    def _spawn_gst_media(self, filepath, with_video=False):
+        self._ensure_speaker_ready()
         env = dict(SAPIE_ENV)
         env["DISPLAY"] = ":0"
-        uri = "file://" + filepath
+        uri = filepath if str(filepath).startswith(("http://", "https://", "file://")) else ("file://" + filepath)
+        pa_sink_arg = "audio-sink=pulsesink"
         if with_video:
             cmd = [
                 "/usr/bin/gst-launch-1.0", "playbin",
                 "uri=" + uri,
                 "video-sink=ximagesink",
-                "audio-sink=autoaudiosink",
+                pa_sink_arg,
             ]
         else:
             cmd = [
                 "/usr/bin/gst-launch-1.0", "playbin",
                 "uri=" + uri,
-                "audio-sink=autoaudiosink",
+                pa_sink_arg,
             ]
         return subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -2524,7 +2553,7 @@ class AtomStandaloneStudio:
                 if has_vid:
                     self._restore_chest_screen()
                 if not self.estop_active:
-                    self.set_eye_light(hex_color="#00a6ff", on=True, mode="solid")
+                    self.set_eye_light(preset="white", on=True, mode="solid")
                 self.broadcast("media", {"media": None})
 
         threading.Thread(target=_dance_loop, daemon=True).start()
@@ -2543,11 +2572,7 @@ class AtomStandaloneStudio:
                 with tempfile.TemporaryDirectory() as td:
                     raw_wav = os.path.join(td, "raw.wav")
                     out_wav = os.path.join(td, "out.wav")
-                    try:
-                        pa_vol = str(self.skills.get_pa_volume()) if hasattr(self, "skills") else "54000"
-                        _run(["pacmd", "set-sink-volume", PA_SINK, pa_vol], timeout=2)
-                    except Exception:
-                        pass
+                    self._ensure_speaker_ready()
                     r1 = _run(["/usr/bin/mpg123", "-q", "-w", raw_wav, mp3_path], timeout=15)
                     if r1.returncode != 0 or not os.path.exists(raw_wav):
                         return
@@ -2562,7 +2587,7 @@ class AtomStandaloneStudio:
                             target_wav = out_wav
                     r3 = _run(["/usr/bin/paplay", "--device=" + PA_SINK, target_wav], timeout=30)
                     if r3.returncode != 0:
-                        _run(["/usr/bin/aplay", "-D", "plughw:1,0", target_wav], timeout=30)
+                        _run(["/usr/bin/aplay", "-D", "plughw:0,0", target_wav], timeout=30)
             finally:
                 self._speaker_playing = False
                 self._speaker_busy_until = time.time() + 1.0
