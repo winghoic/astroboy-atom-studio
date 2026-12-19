@@ -1624,13 +1624,19 @@ class AtomSkillsManager(object):
         threading.Thread(target=_do_power, daemon=True).start()
         return {"ok": True, "mode": m, "reply_yue": msg}
 
+    def _detect_wifi_iface(self):
+        for cand in ("ra0", "wlan0", "wlan1"):
+            if os.path.exists("/sys/class/net/" + cand):
+                return cand
+        return "ra0"
+
     def get_wifi_status(self):
         import subprocess
         ssid = ""
         ip = ""
         signal = ""
-        iface = "wlan0"
-        for cand in ("wlan0", "ra0"):
+        iface = self._detect_wifi_iface()
+        for cand in ("ra0", "wlan0", "wlan1"):
             try:
                 r = subprocess.run(["/sbin/iwgetid", cand, "-r"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
                 s = (r.stdout or b"").decode("utf-8", "replace").strip()
@@ -1656,24 +1662,129 @@ class AtomSkillsManager(object):
                 signal = m_sig.group(1)
         except Exception:
             pass
-        return {"interface": iface, "ssid": ssid or "(offline / simulator)", "ip": ip or "127.0.0.1", "signal": signal}
+        connected = bool(ssid and ip and not ip.startswith("127.") and not ip.startswith("169.254."))
+        return {
+            "connected": connected,
+            "interface": iface,
+            "ssid": ssid or "(offline / simulator)",
+            "raw_ssid": ssid,
+            "ip": ip or "127.0.0.1",
+            "raw_ip": ip if connected else "",
+            "port": 8080,
+            "url": ("http://{0}:8080".format(ip) if connected else ""),
+            "signal": signal,
+        }
+
+    @staticmethod
+    def _unescape_ssid(raw):
+        s = str(raw or "").strip()
+        if not s or "\\x" not in s:
+            return s
+        try:
+            b = re.sub(
+                r"\\x([0-9a-fA-F]{2})",
+                lambda m: chr(int(m.group(1), 16)),
+                s,
+            ).encode("latin1")
+            return b.decode("utf-8", "replace").strip()
+        except Exception:
+            return s
 
     def scan_wifi_networks(self):
         import subprocess
-        ssids = []
-        for cand in ("wlan0", "ra0"):
+        found = {}
+        iface = self._detect_wifi_iface()
+        candidates = [iface] + [c for c in ("ra0", "wlan0", "wlan1") if c != iface]
+        for cand in candidates:
+            if not os.path.exists("/sys/class/net/" + cand):
+                continue
             try:
-                r = subprocess.run(["/sbin/iwlist", cand, "scan"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8)
+                subprocess.run(["/sbin/ifconfig", cand, "up"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+            except Exception:
+                pass
+            try:
+                r = subprocess.run(["/sbin/iwlist", cand, "scan"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=9)
                 txt = (r.stdout or b"").decode("utf-8", "replace")
-                for m in re.finditer(r'ESSID:"([^"]+)"', txt):
-                    name = m.group(1).strip()
-                    if name and name not in ssids:
-                        ssids.append(name)
-                if ssids:
+                cells = re.split(r"Cell \d+\s*-\s*", txt)
+                for cell in cells[1:]:
+                    m_ess = re.search(r'ESSID:"([^"]+)"', cell)
+                    if not m_ess:
+                        continue
+                    raw_name = m_ess.group(1).strip()
+                    if not raw_name or raw_name.startswith("\\x00"):
+                        continue
+                    name = self._unescape_ssid(raw_name)
+                    if not name:
+                        continue
+                    secured = ("Encryption key:on" in cell) or ("WPA" in cell) or ("IEEE 802.11i" in cell)
+                    sig = 50
+                    m_q = re.search(r"Quality[=:](\d+)/(\d+)", cell)
+                    if m_q:
+                        try:
+                            sig = int(round(float(m_q.group(1)) * 100.0 / max(1.0, float(m_q.group(2)))))
+                        except Exception:
+                            sig = 50
+                    else:
+                        m_dbm = re.search(r"Signal level[=:](-\d+)", cell)
+                        if m_dbm:
+                            dbm = int(m_dbm.group(1))
+                            sig = max(5, min(100, (dbm + 100) * 2))
+                    prev = found.get(name)
+                    if prev is None or sig > prev["signal"]:
+                        found[name] = {"ssid": name, "secured": bool(secured), "signal": sig}
+                if found:
                     break
             except Exception:
                 pass
-        return {"networks": ssids[:25]}
+            # Fallback to wpa_cli scan_results
+            try:
+                subprocess.run(["/usr/sbin/wpa_cli", "-i", cand, "scan"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+                time.sleep(1.5)
+                r2 = subprocess.run(["/usr/sbin/wpa_cli", "-i", cand, "scan_results"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=4)
+                for line in (r2.stdout or b"").decode("utf-8", "replace").splitlines()[1:]:
+                    cols = line.split("\t")
+                    if len(cols) >= 5:
+                        raw_name = cols[4].strip()
+                        if not raw_name or raw_name.startswith("\\x00"):
+                            continue
+                        name = self._unescape_ssid(raw_name)
+                        if not name:
+                            continue
+                        flags = cols[3]
+                        secured = ("WPA" in flags) or ("WEP" in flags)
+                        try:
+                            dbm = int(cols[2])
+                            sig = max(5, min(100, (dbm + 100) * 2))
+                        except Exception:
+                            sig = 50
+                        prev = found.get(name)
+                        if prev is None or sig > prev["signal"]:
+                            found[name] = {"ssid": name, "secured": bool(secured), "signal": sig}
+                if found:
+                    break
+            except Exception:
+                pass
+        details = sorted(found.values(), key=lambda x: (-x["signal"], x["ssid"].lower()))[:25]
+        return {"networks": [d["ssid"] for d in details], "details": details}
+
+    def clear_wifi_networks(self):
+        """Remove all saved Wi-Fi networks from wpa_supplicant configs (Factory Reset)."""
+        header = (
+            "ctrl_interface=/var/run/wpa_supplicant\n"
+            "ctrl_interface_group=0\n"
+            "update_config=1\n"
+        )
+        cleared = []
+        for conf in ("/etc/wpa_supplicant/wpa_supplicant.conf", "/etc/wpa_supplicant.conf"):
+            if os.path.exists(conf):
+                try:
+                    with open(conf, "w", encoding="utf-8") as f:
+                        f.write(header)
+                    os.chmod(conf, 0o600)
+                    cleared.append(conf)
+                except Exception:
+                    pass
+        return cleared
 
     def save_wifi_network(self, ssid, psk):
         s_clean = str(ssid or "").strip()
@@ -1682,6 +1793,11 @@ class AtomSkillsManager(object):
             raise ValueError("Wi-Fi SSID is required")
         if any(c in s_clean for c in ('"', "\n", "\r")) or any(c in p_clean for c in ('"', "\n", "\r")):
             raise ValueError("Invalid characters in SSID or password")
+        header = (
+            "ctrl_interface=/var/run/wpa_supplicant\n"
+            "ctrl_interface_group=0\n"
+            "update_config=1\n"
+        )
         block = (
             '\nnetwork={\n'
             '    ssid="' + s_clean + '"\n'
@@ -1689,20 +1805,139 @@ class AtomSkillsManager(object):
             + '}\n'
         )
         updated = []
-        for conf in ("/etc/wpa_supplicant.conf", "/etc/wpa_supplicant/wpa_supplicant.conf"):
-            if os.path.exists(conf):
-                try:
+        for conf in ("/etc/wpa_supplicant/wpa_supplicant.conf", "/etc/wpa_supplicant.conf"):
+            try:
+                cur = header
+                if os.path.exists(conf):
                     cur = open(conf, "r", encoding="utf-8", errors="replace").read()
-                    # Replace existing block for same SSID or append
+                    if "ctrl_interface=" not in cur:
+                        cur = header + "\n" + cur
                     cur = re.sub(r'\n?network\s*=\s*\{[^}]*ssid="' + re.escape(s_clean) + r'"[^}]*\}\s*', "\n", cur)
-                    with open(conf, "w", encoding="utf-8") as f:
-                        f.write(cur.rstrip() + "\n" + block)
-                    updated.append(conf)
+                with open(conf, "w", encoding="utf-8") as f:
+                    f.write(cur.rstrip() + "\n" + block)
+                try:
+                    os.chmod(conf, 0o600)
                 except Exception:
                     pass
+                updated.append(conf)
+            except Exception:
+                pass
         reply = "已將 2.4G Wi-Fi「{0}」儲存落小飛俠設定檔！下次重啟就會自動連線，唔使拆記憶卡啦！".format(s_clean)
         tts = self._say(reply, expression="happy", eye_preset="white", motion_id="nod_yes")
         return {"ok": True, "ssid": s_clean, "updated_files": updated, "reply_yue": reply, "tts": tts}
+
+    def connect_wifi_now(self, ssid, psk=""):
+        """Save Wi-Fi credentials, associate immediately via wpa_supplicant + udhcpc, and return new IP."""
+        import subprocess
+        s_clean = str(ssid or "").strip()
+        p_clean = str(psk or "").strip()
+        if not s_clean:
+            raise ValueError("Wi-Fi SSID is required")
+        if p_clean and len(p_clean) < 8:
+            raise ValueError("WPA-PSK password must be at least 8 characters")
+        if any(c in s_clean for c in ('"', "\n", "\r")) or any(c in p_clean for c in ('"', "\n", "\r")):
+            raise ValueError("Invalid characters in SSID or password")
+
+        # Write clean single-network wpa_supplicant.conf so ATOM connects directly to chosen SSID
+        content = (
+            "ctrl_interface=/var/run/wpa_supplicant\n"
+            "ctrl_interface_group=0\n"
+            "update_config=1\n\n"
+            "network={\n"
+            '    ssid="' + s_clean + '"\n'
+            + ('    psk="' + p_clean + '"\n    key_mgmt=WPA-PSK\n' if p_clean else '    key_mgmt=NONE\n')
+            + "}\n"
+        )
+        for conf in ("/etc/wpa_supplicant/wpa_supplicant.conf", "/etc/wpa_supplicant.conf"):
+            try:
+                with open(conf, "w", encoding="utf-8") as f:
+                    f.write(content)
+                os.chmod(conf, 0o600)
+            except Exception:
+                pass
+
+        iface = self._detect_wifi_iface()
+        try:
+            subprocess.run(["/sbin/ifconfig", iface, "up"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        except Exception:
+            pass
+
+        # Reconfigure running wpa_supplicant or launch it cleanly
+        reconf_ok = False
+        try:
+            r = subprocess.run(["/usr/sbin/wpa_cli", "-i", iface, "reconfigure"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=4)
+            if r.returncode == 0 and b"OK" in (r.stdout or b""):
+                reconf_ok = True
+                subprocess.run(["/usr/sbin/wpa_cli", "-i", iface, "reconnect"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        except Exception:
+            pass
+
+        if not reconf_ok:
+            try:
+                subprocess.run(["killall", "wpa_supplicant"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
+                time.sleep(0.4)
+                subprocess.Popen(
+                    ["/usr/sbin/wpa_supplicant", "-B", "-P", "/var/run/wpa_supplicant.{0}.pid".format(iface),
+                     "-i", iface, "-c", "/etc/wpa_supplicant/wpa_supplicant.conf", "-D", "wext"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                pass
+
+        # Wait up to 12s for Wi-Fi association
+        associated = False
+        t0 = time.time()
+        while time.time() - t0 < 12.0:
+            st = self.get_wifi_status()
+            if st.get("raw_ssid") == s_clean:
+                associated = True
+                break
+            time.sleep(0.8)
+
+        # Trigger DHCP lease renewal (try udhcpc first, then ATOM's native dhclient)
+        try:
+            subprocess.run(["/sbin/udhcpc", "-i", iface, "-n", "-q", "-t", "5", "-T", "2"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=14)
+        except Exception:
+            pass
+        if not self.get_wifi_status().get("connected"):
+            try:
+                subprocess.run(["/sbin/dhclient", "-1", iface],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=14)
+            except Exception:
+                pass
+
+        # Poll briefly for assigned IPv4
+        final_st = self.get_wifi_status()
+        for _ in range(5):
+            if final_st.get("connected") and final_st.get("raw_ssid") == s_clean:
+                break
+            time.sleep(0.7)
+            final_st = self.get_wifi_status()
+
+        if final_st.get("connected"):
+            reply = "Wi-Fi「{0}」已經連接成功！網址係 {1}".format(final_st["raw_ssid"], final_st["url"])
+            try:
+                self._say("Wi-Fi 已經連接成功啦！", expression="happy", eye_preset="white")
+            except Exception:
+                pass
+            return {
+                "ok": True,
+                "connected": True,
+                "ssid": final_st["raw_ssid"],
+                "ip": final_st["raw_ip"],
+                "port": 8080,
+                "url": final_st["url"],
+                "reply_yue": reply,
+            }
+        err_msg = "未能連接 Wi-Fi「{0}」，請檢查密碼同 2.4G 訊號".format(s_clean) if not associated else "已連上 Wi-Fi 但未取得 IP 地址，請重試"
+        return {
+            "ok": False,
+            "connected": False,
+            "ssid": s_clean,
+            "ip": "",
+            "error": err_msg,
+        }
 
     # ---- 10. Unified Cantonese Voice Command Router for ALL Restored ATOM Skills ----
 

@@ -1927,6 +1927,141 @@ class AtomStandaloneStudio:
                 time.sleep(15.0)
         threading.Thread(target=_loop, daemon=True).start()
 
+    # ---- Factory Reset (Wi-Fi + Saved Actions/Tasks + API Keys/Credentials + Reboot) ----
+
+    def factory_reset(self, reboot=True):
+        """
+        Reset ATOM Studio to clean factory defaults:
+        1. Deletes all saved Wi-Fi networks from wpa_supplicant configs.
+        2. Deletes all saved actions (data/motions/*.json) and tasks (data/tasks/*.json).
+        3. Deletes all saved API keys, Telegram/Email credentials, and admin password from .env.
+        4. Clears personal skills settings, friend photos, surveillance events/snapshots, and audio cache.
+        5. Reboots ATOM cleanly so the chest touchscreen prompts for fresh Wi-Fi setup.
+        """
+        summary = {
+            "wifi_cleared": [],
+            "motions_deleted": 0,
+            "tasks_deleted": 0,
+            "env_reset": False,
+            "rebooting": bool(reboot),
+        }
+        try:
+            self.stop_patrol()
+            self.stop_factory_media()
+        except Exception:
+            pass
+
+        # 1. Clear Wi-Fi configs
+        try:
+            summary["wifi_cleared"] = self.skills.clear_wifi_networks()
+        except Exception:
+            pass
+
+        # 2. Delete all saved motions & tasks
+        for dpath, key in ((self.motions_dir, "motions_deleted"), (self.tasks_dir, "tasks_deleted")):
+            try:
+                if os.path.isdir(dpath):
+                    for fn in os.listdir(dpath):
+                        if fn.endswith(".json"):
+                            try:
+                                os.remove(os.path.join(dpath, fn))
+                                summary[key] += 1
+                            except Exception:
+                                pass
+            except Exception:
+                pass
+
+        # 3. Wipe all saved API keys, Telegram/Email alert creds & admin password from .env
+        default_env = (
+            "# ATOM Studio Factory Default Configuration\n"
+            "STUDIO_AUTH_ENABLED=true\n"
+            "AI_PROVIDER=openrouter\n"
+            "OPENROUTER_MODEL=meta/muse-ember-1.1:free\n"
+            "ATOM_WAKE_WORD=小飛俠\n"
+            "ATOM_HANDSFREE=true\n"
+            "ATOM_EYE_IDLE_SEC=300\n"
+            "ATOM_UPPER_BODY_ONLY=false\n"
+        )
+        try:
+            with open(self.env_path, "w", encoding="utf-8") as f:
+                f.write(default_env)
+            try:
+                os.chmod(self.env_path, 0o600)
+            except Exception:
+                pass
+            summary["env_reset"] = True
+        except Exception:
+            pass
+
+        # Clear in-memory keys & history immediately
+        self.api_key = ""
+        self.xai_api_key = ""
+        self.openrouter_api_key = ""
+        self.deepseek_api_key = ""
+        self.telegram_bot_token = ""
+        self.telegram_chat_id = ""
+        self.alert_email_smtp = ""
+        self.alert_email_user = ""
+        self.alert_email_pass = ""
+        self.alert_email_to = ""
+        self.history = []
+
+        # 4. Wipe personal settings, friends photos, surveillance events/snapshots & audio cache
+        try:
+            st_file = os.path.join(self.root_dir, "data", "atom_settings.json")
+            if os.path.exists(st_file):
+                os.remove(st_file)
+        except Exception:
+            pass
+        for folder in (
+            os.path.join(self.root_dir, "data", "friends_photos"),
+            self.surv_dir,
+            self.audio_dir,
+        ):
+            try:
+                if os.path.isdir(folder):
+                    for fn in os.listdir(folder):
+                        fp = os.path.join(folder, fn)
+                        if os.path.isfile(fp):
+                            try:
+                                os.remove(fp)
+                            except Exception:
+                                pass
+            except Exception:
+                pass
+        self.events = []
+
+        reply = "收到！已經清除所有 Wi-Fi、自訂動作、任務同 API 密鑰，小飛俠即將重新開機，重啟後會喺心口螢幕問你重新連接 Wi-Fi！"
+        self.speech_caption = reply
+        self.broadcast("terminal_log", {"role": "sys", "prefix": "[RESET]", "text": "回復出廠設定中，即將重啟..."})
+        try:
+            self.synthesize_tts("已回復出廠設定，即將重新開機！", speak_on_robot=True)
+        except Exception:
+            pass
+
+        if reboot:
+            def _do_reboot():
+                time.sleep(3.5)
+                try:
+                    if self._hw_enabled:
+                        self.actuator.keep_standing_torque = False
+                        self.actuator.set_torque([], False, upper_body_only=False)
+                except Exception:
+                    pass
+                try:
+                    subprocess.run(["/bin/sync"], timeout=5)
+                except Exception:
+                    pass
+                try:
+                    subprocess.Popen(["/sbin/reboot"])
+                except Exception:
+                    pass
+            threading.Thread(target=_do_reboot, daemon=True).start()
+
+        summary["ok"] = True
+        summary["reply_yue"] = reply
+        return summary
+
     # ---- Interactive Chest Touchscreen Quick Actions ----
 
     def handle_chest_action(self, action, arg=None):
@@ -5322,7 +5457,13 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _check_auth(self, path):
         # Allow ATOM's built-in 320x240 chest touchscreen (localhost Firefox kiosk) to call chest endpoints directly
-        if path in ("/api/chest/action", "/api/chest/health") and self._is_localhost():
+        if path in (
+            "/api/chest/action",
+            "/api/chest/health",
+            "/api/chest/wifi/status",
+            "/api/chest/wifi/scan",
+            "/api/chest/wifi/connect",
+        ) and self._is_localhost():
             return True
         if STUDIO.auth.enabled and path.startswith("/api/") and path not in PUBLIC_API_PATHS:
             if not STUDIO.auth.verify_token(self._get_session_token()):
@@ -5527,6 +5668,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
         if path in ("/api/health", "/api/chest/health"):
             self._send_json(STUDIO.refresh_health())
+            return
+        if path == "/api/chest/wifi/status":
+            self._send_json(STUDIO.skills.get_wifi_status())
+            return
+        if path == "/api/chest/wifi/scan":
+            self._send_json(STUDIO.skills.scan_wifi_networks())
             return
         if path == "/api/surveillance/alerts/config":
             self._send_json(STUDIO.alerts_status())
@@ -5996,6 +6143,30 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._send_json(STUDIO.handle_chest_action(body.get("action"), body.get("arg")))
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=400)
+            return
+        if path == "/api/chest/wifi/connect":
+            body = self._read_json()
+            try:
+                res = STUDIO.skills.connect_wifi_now(body.get("ssid"), body.get("password", ""))
+                if res.get("ok"):
+                    threading.Thread(target=_sync_system_clock_once, daemon=True).start()
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+        if path == "/api/system/factory-reset":
+            body = {}
+            try:
+                body = self._read_json()
+            except Exception:
+                pass
+            if str(body.get("confirm", "")).strip().upper() != "RESET":
+                self._send_json({"error": "Confirmation 'RESET' required."}, status=400)
+                return
+            try:
+                self._send_json(STUDIO.factory_reset(reboot=bool(body.get("reboot", True))))
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=500)
             return
         if path == "/api/diagnostics/run":
             self._send_json(STUDIO.start_self_diagnosis())

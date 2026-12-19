@@ -160,7 +160,93 @@
       background: rgba(2, 132, 199, 0.95); color: #ffffff;
       border-radius: 6px; padding: 4px 8px; font-size: 11px;
       font-weight: 700; text-align: center; display: none;
+      z-index: 120;
     }
+
+    /* WI-FI SETUP WIZARD OVERLAYS (320x240 TOUCHSCREEN OPTIMIZED, ES5) */
+    .wifi-overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: #061224; color: #f8fafc;
+      display: none; flex-direction: column; justify-content: space-between;
+      padding: 6px; z-index: 95;
+    }
+    .wifi-overlay.show { display: flex; }
+    .wifi-hdr {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+      padding-bottom: 4px; margin-bottom: 4px;
+    }
+    .wifi-title { font-size: 16px; font-weight: 800; color: #38bdf8; }
+    .wifi-hbtn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #475569;
+      border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 700;
+      cursor: pointer; margin-left: 4px;
+    }
+    .wifi-hbtn.ok { background: #16a34a; border-color: #4ade80; color: #ffffff; }
+    .wifi-center {
+      flex: 1; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center;
+    }
+    .wifi-q { font-size: 19px; font-weight: 800; color: #e0f2fe; margin-bottom: 4px; }
+    .wifi-sub { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
+    .wifi-yn-row { display: flex; width: 100%; justify-content: space-between; }
+    .wifi-big-btn {
+      flex: 1; height: 64px; margin: 0 5px;
+      border-radius: 10px; border: 2px solid #475569;
+      background: #1e293b; color: #ffffff;
+      font-size: 20px; font-weight: 800; cursor: pointer;
+    }
+    .wifi-big-btn.yes { background: #16a34a; border-color: #4ade80; }
+    .wifi-big-btn.no  { background: #334155; border-color: #64748b; }
+    .wifi-big-btn.ok  { background: #0284c7; border-color: #38bdf8; height: 50px; }
+    .wifi-list { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; }
+    .wifi-item {
+      display: flex; justify-content: space-between; align-items: center;
+      height: 38px; margin-bottom: 4px; padding: 0 8px;
+      background: #0f203a; border: 1px solid #38bdf8; border-radius: 7px;
+      color: #f8fafc; font-size: 15px; font-weight: 700; cursor: pointer;
+      text-align: left; width: 100%;
+    }
+    .wifi-item:active { background: #0284c7; }
+    .wifi-item-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 215px; }
+    .wifi-item-meta { font-size: 12px; color: #7dd3fc; white-space: nowrap; }
+    .wifi-pager { display: flex; justify-content: space-between; align-items: center; height: 28px; }
+    .wifi-ip-box {
+      background: #0b1b33; border: 2px solid #38bdf8; border-radius: 10px;
+      padding: 8px 10px; margin: 6px 0 10px; width: 100%;
+    }
+    .wifi-ip-num { font-size: 27px; font-weight: 800; color: #38bdf8; letter-spacing: 0.5px; }
+    .wifi-ip-url { font-size: 13px; color: #bae6fd; margin-top: 2px; }
+    .osk-top {
+      display: flex; align-items: center; margin-bottom: 2px;
+    }
+    .osk-ssid {
+      font-size: 12px; color: #7dd3fc; font-weight: 700;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 95px; margin-right: 4px;
+    }
+    .osk-input {
+      flex: 1; height: 26px; background: #020617; color: #f8fafc;
+      border: 1px solid #38bdf8; border-radius: 5px;
+      padding: 2px 6px; font-size: 14px; font-weight: 700;
+      overflow: hidden; white-space: nowrap; line-height: 20px;
+    }
+    .osk-status {
+      font-size: 12px; font-weight: 700; color: #fbbf24; text-align: center;
+      height: 17px; line-height: 17px; overflow: hidden; white-space: nowrap;
+    }
+    .osk-status.err { color: #f87171; }
+    .osk-grid { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .osk-row { display: flex; justify-content: space-between; margin-top: 2px; }
+    .osk-key {
+      flex: 1; height: 37px; margin: 0 1px;
+      background: #172a46; color: #f8fafc;
+      border: 1px solid #3b5984; border-radius: 5px;
+      font-size: 15px; font-weight: 800; padding: 0; cursor: pointer;
+    }
+    .osk-key:active { background: #0284c7; border-color: #7dd3fc; }
+    .osk-key.fn { background: #1e293b; color: #93c5fd; flex: 1.35; font-size: 13px; }
+    .osk-key.go { background: #16a34a; border-color: #4ade80; color: #ffffff; flex: 2.1; font-size: 15px; }
+    .osk-key.sp { flex: 2.0; font-size: 13px; }
 
     /* Compact wide-but-short layout (Tab 4 Chest Preview iframe, 210px tall) */
     @media (max-height: 280px) and (min-width: 421px) {
@@ -297,7 +383,8 @@
       </div>
       <div class="menu-subrow">
         <button id="btnTouchHF" class="sub-pill on" data-act="toggle_handsfree">♪ 免提: ON</button>
-        <button class="sub-pill" data-act="diagnose">✚ 自我檢查</button>
+        <button class="sub-pill" data-act="diagnose">✚ 自檢</button>
+        <button id="btnTouchWifi" class="sub-pill">📶 Wi-Fi</button>
         <button class="sub-pill" data-act="refresh_health">↻ 更新</button>
       </div>
     </div>
@@ -306,6 +393,69 @@
       <span id="connState">● ONLINE</span>
       <span id="hudHealthMini">BAT -- · CPU --</span>
       <span id="exprState">NEUTRAL</span>
+    </div>
+  </div>
+
+  <!-- WI-FI SETUP STEP 1: NO WI-FI PROMPT (YES / NO) -->
+  <div id="wifiAskModal" class="wifi-overlay">
+    <div class="wifi-hdr">
+      <span class="wifi-title">📶 未連接 Wi-Fi</span>
+      <span style="font-size:12px;color:#94a3b8;">No Wi-Fi</span>
+    </div>
+    <div class="wifi-center">
+      <div class="wifi-q">未偵測到 Wi-Fi 網絡</div>
+      <div class="wifi-sub">要而家掃描並連接 Wi-Fi 嗎？ (Connect?)</div>
+      <div class="wifi-yn-row">
+        <button id="wifiAskYesBtn" class="wifi-big-btn yes">✓ 是 (Yes)</button>
+        <button id="wifiAskNoBtn"  class="wifi-big-btn no">✕ 否 (No)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WI-FI SETUP STEP 2: SCAN & SELECT WI-FI SCREEN -->
+  <div id="wifiScanModal" class="wifi-overlay">
+    <div class="wifi-hdr">
+      <span class="wifi-title">📶 選擇 2.4G Wi-Fi</span>
+      <div>
+        <button id="wifiRescanBtn" class="wifi-hbtn">↻ 重掃</button>
+        <button id="wifiScanCloseBtn" class="wifi-hbtn">✕ 返回</button>
+      </div>
+    </div>
+    <div id="wifiScanList" class="wifi-list"></div>
+    <div class="wifi-pager">
+      <button id="wifiPrevBtn" class="wifi-hbtn">◀ 上頁</button>
+      <span id="wifiPageLbl" style="font-size:13px;color:#94a3b8;font-weight:700;">1 / 1</span>
+      <button id="wifiNextBtn" class="wifi-hbtn">下頁 ▶</button>
+    </div>
+  </div>
+
+  <!-- WI-FI SETUP STEP 3: PASSWORD ENTRY + TOUCH KEYBOARD -->
+  <div id="wifiKeyModal" class="wifi-overlay">
+    <div class="osk-top">
+      <button id="wifiKeyBackBtn" class="wifi-hbtn" style="margin-left:0;margin-right:4px;">←</button>
+      <span id="wifiKeySsid" class="osk-ssid">SSID</span>
+      <div id="wifiKeyDisp" class="osk-input"></div>
+      <button id="wifiKeyEyeBtn" class="wifi-hbtn">👁</button>
+    </div>
+    <div id="wifiKeyStatus" class="osk-status">請輸入 Wi-Fi 密碼後按「連接」</div>
+    <div id="wifiOskGrid" class="osk-grid"></div>
+  </div>
+
+  <!-- WI-FI SETUP STEP 4: CONNECTED IP ADDRESS SCREEN (DISAPPEARS ON OK) -->
+  <div id="wifiIpModal" class="wifi-overlay">
+    <div class="wifi-hdr">
+      <span class="wifi-title" style="color:#4ade80;">✓ Wi-Fi 已連接！</span>
+      <span id="wifiIpSsid" style="font-size:13px;color:#bae6fd;font-weight:700;">--</span>
+    </div>
+    <div class="wifi-center">
+      <div style="font-size:14px;color:#cbd5e1;font-weight:700;">小飛俠 IP 地址 (Web Studio)：</div>
+      <div class="wifi-ip-box">
+        <div id="wifiIpAddr" class="wifi-ip-num">0.0.0.0</div>
+        <div id="wifiIpUrl" class="wifi-ip-url">http://0.0.0.0:8080</div>
+      </div>
+      <div class="wifi-yn-row">
+        <button id="wifiIpOkBtn" class="wifi-big-btn ok">✓ 確定 (OK)</button>
+      </div>
     </div>
   </div>
 
@@ -586,9 +736,338 @@
         };
       }
 
+      // ---- CHEST WI-FI SETUP WIZARD (STRICT ES5 FOR FIREFOX 45.9) ----
+      var wifiNetworks = [];
+      var wifiPage = 0;
+      var WIFI_PAGE_SIZE = 4;
+      var wifiSelectedSsid = "";
+      var wifiPwd = "";
+      var wifiShowPwd = true;
+      var wifiOskMode = "lower"; // lower | upper | sym
+      var wifiBusy = false;
+      var wifiDismissed = false;
+      var wifiWizardOpen = false;
+
+      function hideAllWifiModals() {
+        var ids = ["wifiAskModal", "wifiScanModal", "wifiKeyModal", "wifiIpModal"];
+        for (var i = 0; i < ids.length; i++) {
+          var el = document.getElementById(ids[i]);
+          if (el) el.className = "wifi-overlay";
+        }
+        wifiWizardOpen = false;
+      }
+
+      function showWifiModal(id) {
+        hideAllWifiModals();
+        var el = document.getElementById(id);
+        if (el) {
+          el.className = "wifi-overlay show";
+          wifiWizardOpen = true;
+        }
+      }
+
+      function xhrJson(method, url, payload, cb) {
+        var xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        if (payload !== null && payload !== undefined) {
+          xhr.setRequestHeader("Content-Type", "application/json");
+        }
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            var data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (e) {}
+            cb(xhr.status, data);
+          }
+        };
+        xhr.send(payload !== null && payload !== undefined ? JSON.stringify(payload) : null);
+      }
+
+      function renderWifiList() {
+        var box = document.getElementById("wifiScanList");
+        var pageLbl = document.getElementById("wifiPageLbl");
+        var prevBtn = document.getElementById("wifiPrevBtn");
+        var nextBtn = document.getElementById("wifiNextBtn");
+        if (!box) return;
+        box.innerHTML = "";
+        if (!wifiNetworks.length) {
+          var empty = document.createElement("div");
+          empty.style.cssText = "text-align:center;color:#94a3b8;font-size:15px;margin-top:36px;font-weight:700;";
+          empty.textContent = "未掃描到 2.4G Wi-Fi，請按「重掃」";
+          box.appendChild(empty);
+          if (pageLbl) pageLbl.textContent = "0 / 0";
+          return;
+        }
+        var totalPages = Math.ceil(wifiNetworks.length / WIFI_PAGE_SIZE);
+        if (wifiPage >= totalPages) wifiPage = totalPages - 1;
+        if (wifiPage < 0) wifiPage = 0;
+        var start = wifiPage * WIFI_PAGE_SIZE;
+        var end = Math.min(wifiNetworks.length, start + WIFI_PAGE_SIZE);
+        for (var i = start; i < end; i++) {
+          (function (net) {
+            var btn = document.createElement("button");
+            btn.className = "wifi-item";
+            var nm = document.createElement("span");
+            nm.className = "wifi-item-name";
+            nm.textContent = net.ssid;
+            var meta = document.createElement("span");
+            meta.className = "wifi-item-meta";
+            meta.textContent = (net.secured ? "🔒 " : "🔓 ") + (net.signal || 0) + "%";
+            btn.appendChild(nm);
+            btn.appendChild(meta);
+            btn.addEventListener("click", function () {
+              wifiSelectedSsid = net.ssid;
+              wifiPwd = "";
+              if (!net.secured) {
+                openWifiKeyboard(net.ssid, "開放網絡，正在連接...");
+                submitWifiConnect();
+              } else {
+                openWifiKeyboard(net.ssid, "請輸入 Wi-Fi 密碼後按「連接」");
+              }
+            });
+            box.appendChild(btn);
+          })(wifiNetworks[i]);
+        }
+        if (pageLbl) pageLbl.textContent = (wifiPage + 1) + " / " + totalPages;
+        if (prevBtn) prevBtn.disabled = (wifiPage <= 0);
+        if (nextBtn) nextBtn.disabled = (wifiPage >= totalPages - 1);
+      }
+
+      function startWifiScanScreen() {
+        showWifiModal("wifiScanModal");
+        var box = document.getElementById("wifiScanList");
+        if (box) {
+          box.innerHTML = "<div style='text-align:center;color:#38bdf8;font-size:17px;margin-top:42px;font-weight:800;'>🔄 掃描附近 Wi-Fi 中...</div>";
+        }
+        xhrJson("GET", "/api/chest/wifi/scan", null, function (st, data) {
+          if (st === 200 && data) {
+            if (data.details && data.details.length) {
+              wifiNetworks = data.details;
+            } else if (data.networks && data.networks.length) {
+              wifiNetworks = [];
+              for (var i = 0; i < data.networks.length; i++) {
+                wifiNetworks.push({ ssid: data.networks[i], secured: true, signal: 70 });
+              }
+            } else {
+              wifiNetworks = [];
+            }
+          } else {
+            wifiNetworks = [];
+          }
+          wifiPage = 0;
+          renderWifiList();
+        });
+      }
+
+      function updatePwdDisp() {
+        var el = document.getElementById("wifiKeyDisp");
+        if (!el) return;
+        if (wifiShowPwd) {
+          el.textContent = wifiPwd;
+        } else {
+          var stars = "";
+          for (var i = 0; i < wifiPwd.length; i++) stars += "*";
+          el.textContent = stars;
+        }
+      }
+
+      function setKeyStatus(msg, isErr) {
+        var st = document.getElementById("wifiKeyStatus");
+        if (!st) return;
+        st.textContent = msg;
+        st.className = "osk-status" + (isErr ? " err" : "");
+      }
+
+      function renderOsk() {
+        var grid = document.getElementById("wifiOskGrid");
+        if (!grid) return;
+        grid.innerHTML = "";
+        var layouts = {
+          lower: [
+            ["q","w","e","r","t","y","u","i","o","p"],
+            ["a","s","d","f","g","h","j","k","l"],
+            ["SHIFT","z","x","c","v","b","n","m","BKSP"],
+            ["SYM","SPACE","CONNECT"]
+          ],
+          upper: [
+            ["Q","W","E","R","T","Y","U","I","O","P"],
+            ["A","S","D","F","G","H","J","K","L"],
+            ["SHIFT","Z","X","C","V","B","N","M","BKSP"],
+            ["SYM","SPACE","CONNECT"]
+          ],
+          sym: [
+            ["1","2","3","4","5","6","7","8","9","0"],
+            ["@","#","$","%","&","*","-","_","!"],
+            ["?",".",",","+","=","/","~",":","BKSP"],
+            ["ABC","SPACE","CONNECT"]
+          ]
+        };
+        var rows = layouts[wifiOskMode] || layouts.lower;
+        for (var r = 0; r < rows.length; r++) {
+          var rowDiv = document.createElement("div");
+          rowDiv.className = "osk-row";
+          for (var c = 0; c < rows[r].length; c++) {
+            (function (k) {
+              var b = document.createElement("button");
+              if (k === "SHIFT") {
+                b.className = "osk-key fn";
+                b.textContent = wifiOskMode === "upper" ? "⇧大" : "⇧小";
+              } else if (k === "BKSP") {
+                b.className = "osk-key fn";
+                b.textContent = "⌫";
+              } else if (k === "SYM") {
+                b.className = "osk-key fn";
+                b.textContent = "123#";
+              } else if (k === "ABC") {
+                b.className = "osk-key fn";
+                b.textContent = "abc";
+              } else if (k === "SPACE") {
+                b.className = "osk-key sp";
+                b.textContent = "空格";
+              } else if (k === "CONNECT") {
+                b.className = "osk-key go";
+                b.textContent = "✓ 連接";
+              } else {
+                b.className = "osk-key";
+                b.textContent = k;
+              }
+              b.addEventListener("click", function () {
+                if (wifiBusy) return;
+                if (k === "SHIFT") {
+                  wifiOskMode = (wifiOskMode === "upper") ? "lower" : "upper";
+                  renderOsk();
+                } else if (k === "SYM") {
+                  wifiOskMode = "sym";
+                  renderOsk();
+                } else if (k === "ABC") {
+                  wifiOskMode = "lower";
+                  renderOsk();
+                } else if (k === "BKSP") {
+                  if (wifiPwd.length > 0) wifiPwd = wifiPwd.substring(0, wifiPwd.length - 1);
+                  updatePwdDisp();
+                } else if (k === "SPACE") {
+                  wifiPwd += " ";
+                  updatePwdDisp();
+                } else if (k === "CONNECT") {
+                  submitWifiConnect();
+                } else {
+                  wifiPwd += k;
+                  updatePwdDisp();
+                }
+              });
+              rowDiv.appendChild(b);
+            })(rows[r][c]);
+          }
+          grid.appendChild(rowDiv);
+        }
+      }
+
+      function openWifiKeyboard(ssid, msg) {
+        wifiSelectedSsid = ssid;
+        wifiOskMode = "lower";
+        var ssEl = document.getElementById("wifiKeySsid");
+        if (ssEl) ssEl.textContent = ssid;
+        updatePwdDisp();
+        setKeyStatus(msg || "請輸入 Wi-Fi 密碼後按「連接」", false);
+        renderOsk();
+        showWifiModal("wifiKeyModal");
+      }
+
+      function showIpConnectedScreen(ssid, ip, url) {
+        var sEl = document.getElementById("wifiIpSsid");
+        var iEl = document.getElementById("wifiIpAddr");
+        var uEl = document.getElementById("wifiIpUrl");
+        if (sEl) sEl.textContent = ssid || "--";
+        if (iEl) iEl.textContent = ip || "--";
+        if (uEl) uEl.textContent = url || ("http://" + ip + ":8080");
+        showWifiModal("wifiIpModal");
+      }
+
+      function submitWifiConnect() {
+        if (wifiBusy) return;
+        wifiBusy = true;
+        setKeyStatus("🔄 連接緊「" + wifiSelectedSsid + "」中，請稍候...", false);
+        xhrJson("POST", "/api/chest/wifi/connect", {
+          ssid: wifiSelectedSsid,
+          password: wifiPwd
+        }, function (st, data) {
+          wifiBusy = false;
+          if (st >= 200 && st < 300 && data && data.ok && data.ip) {
+            wifiDismissed = true;
+            showIpConnectedScreen(data.ssid || wifiSelectedSsid, data.ip, data.url);
+          } else {
+            var err = (data && data.error) ? data.error : "連接失敗，請檢查密碼並重試";
+            setKeyStatus("❌ " + err, true);
+          }
+        });
+      }
+
+      function checkBootWifi(isRetry) {
+        var host = String(location.hostname || "");
+        if (host !== "127.0.0.1" && host !== "localhost") return;
+        if (wifiDismissed || wifiWizardOpen) return;
+        xhrJson("GET", "/api/chest/wifi/status", null, function (st, data) {
+          if (st === 200 && data && !data.connected) {
+            if (!isRetry) {
+              // Give DHCP one extra grace window (8s) before showing the Yes/No prompt
+              setTimeout(function () { checkBootWifi(true); }, 8000);
+            } else if (!wifiDismissed && !wifiWizardOpen) {
+              showWifiModal("wifiAskModal");
+            }
+          }
+        });
+      }
+
+      // Wire Wi-Fi wizard buttons
+      document.getElementById("wifiAskYesBtn").addEventListener("click", function () {
+        startWifiScanScreen();
+      });
+      document.getElementById("wifiAskNoBtn").addEventListener("click", function () {
+        wifiDismissed = true;
+        hideAllWifiModals();
+        setMode("clock", false);
+      });
+      document.getElementById("wifiRescanBtn").addEventListener("click", function () {
+        startWifiScanScreen();
+      });
+      document.getElementById("wifiScanCloseBtn").addEventListener("click", function () {
+        hideAllWifiModals();
+        setMode("clock", false);
+      });
+      document.getElementById("wifiPrevBtn").addEventListener("click", function () {
+        if (wifiPage > 0) { wifiPage--; renderWifiList(); }
+      });
+      document.getElementById("wifiNextBtn").addEventListener("click", function () {
+        wifiPage++; renderWifiList();
+      });
+      document.getElementById("wifiKeyBackBtn").addEventListener("click", function () {
+        if (!wifiBusy) showWifiModal("wifiScanModal");
+      });
+      document.getElementById("wifiKeyEyeBtn").addEventListener("click", function () {
+        wifiShowPwd = !wifiShowPwd;
+        updatePwdDisp();
+      });
+      document.getElementById("wifiIpOkBtn").addEventListener("click", function () {
+        hideAllWifiModals();
+        setMode("clock", false);
+      });
+      var btnTouchWifi = document.getElementById("btnTouchWifi");
+      if (btnTouchWifi) {
+        btnTouchWifi.addEventListener("click", function () {
+          xhrJson("GET", "/api/chest/wifi/status", null, function (st, data) {
+            if (st === 200 && data && data.connected) {
+              showIpConnectedScreen(data.raw_ssid || data.ssid, data.raw_ip || data.ip, data.url);
+            } else {
+              showWifiModal("wifiAskModal");
+            }
+          });
+        });
+      }
+
       updateClock();
       setInterval(updateClock, 500);
       connectChestWS();
+      // Check Wi-Fi after boot (12s grace + 8s retry = 20s before prompting Yes/No)
+      setTimeout(function () { checkBootWifi(false); }, 12000);
     })();
   </script>
 </body>

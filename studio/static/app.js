@@ -2626,6 +2626,38 @@ function wireSkillsTabEvents() {
       document.getElementById("skWifiPsk").value = "";
     });
   }
+  const resetBtn = document.getElementById("skFactoryResetBtn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      const ok1 = confirm(
+        "⚠️ 確定要回復出廠設定 (Reset to Factory Defaults) 嗎？\n\n" +
+        "以下資料將會被永久清除並自動重啟：\n" +
+        "• 所有 Wi-Fi 網絡設定\n" +
+        "• 所有已儲存自訂動作及任務\n" +
+        "• 所有已儲存 API Keys (Grok / OpenRouter / DeepSeek / Gemini / Telegram / Email)\n" +
+        "• 管理員登入密碼及個人資料"
+      );
+      if (!ok1) return;
+      const typed = prompt("最後確認：請輸入 RESET 繼續回復出廠設定（取消請按 Cancel）：");
+      if (!typed || typed.trim().toUpperCase() !== "RESET") {
+        toast("已取消回復出廠設定");
+        return;
+      }
+      resetBtn.disabled = true;
+      try {
+        const res = await api("/api/system/factory-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: "RESET", reboot: true }),
+        });
+        toast(res.reply_yue || "已回復出廠設定，小飛俠正在重新開機...");
+        alert("回復出廠設定完成！小飛俠即將重新開機。\n\n重啟後請喺小飛俠心口觸控螢幕選擇「是 (Yes)」重新連接 Wi-Fi 並查看新 IP 地址。");
+      } catch (e) {
+        toast(e.message || "Factory reset failed");
+        resetBtn.disabled = false;
+      }
+    });
+  }
 }
 
 let _bootedOnce = false;
