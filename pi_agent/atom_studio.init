@@ -30,10 +30,28 @@ launch_chest_ui() {
             i=$((i + 1))
         done
 
-        # 2. Wait for Xorg :0 to be completely ready on cold boot
+        # 2. Ensure LCD power/backlight is ON, then reload fb_st7789v cleanly
+        #    (On cold boot the kernel probes fb_st7789v at t~4s before rc.local enables LCD power,
+        #     so reloading fb_st7789v here guarantees a properly initialized ST7789V panel!)
+        /home/share/palro/bin/tools/STM32Tool -55 1 >/dev/null 2>&1 || true
+        /usr/local/bin/gpio -g mode 22 out >/dev/null 2>&1 || true
+        /usr/local/bin/gpio -g write 22 1 >/dev/null 2>&1 || true
+        echo 1 > /sys/class/gpio/gpio22/value 2>/dev/null || true
+
+        killall firefox >/dev/null 2>&1 || true
+        /etc/init.d/xserver-nodm stop >/dev/null 2>&1 || true
+        killall Xorg >/dev/null 2>&1 || true
+        sleep 1
+        /sbin/rmmod fb_st7789v >/dev/null 2>&1 || true
+        sleep 1
+        /sbin/modprobe fb_st7789v >/dev/null 2>&1 || true
+        sleep 1
+        /etc/init.d/xserver-nodm start >/dev/null 2>&1 || true
+
+        # Wait for Xorg :0 to be completely ready
         export DISPLAY=:0
         j=0
-        while [ $j -lt 45 ]; do
+        while [ $j -lt 30 ]; do
             if xset q >/dev/null 2>&1; then
                 break
             fi
@@ -77,18 +95,13 @@ EOF
             fi
         done
 
-        # 4. Ensure chest LCD backlight ON, unblank fb1, disable Xorg screensaver/DPMS
-        /usr/local/bin/gpio -g mode 22 out >/dev/null 2>&1 || true
-        /usr/local/bin/gpio -g write 22 1 >/dev/null 2>&1 || true
+        # 4. Unblank fb1 and disable Xorg screensaver/DPMS
         echo 0 > /sys/class/graphics/fb1/blank 2>/dev/null || true
-        echo 1 > /sys/class/gpio/gpio22/value 2>/dev/null || true
         xset s off >/dev/null 2>&1 || true
         xset -dpms >/dev/null 2>&1 || true
         xset s noblank >/dev/null 2>&1 || true
 
         # 5. Launch Firefox cleanly on DISPLAY=:0 and verify it stays alive
-        killall firefox >/dev/null 2>&1 || true
-        sleep 1
         nohup /usr/bin/firefox --new-window http://127.0.0.1:8080/chest </dev/null >/dev/null 2>&1 &
         sleep 6
         if ! pidof firefox >/dev/null 2>&1; then
@@ -96,7 +109,7 @@ EOF
             sleep 6
         fi
 
-        # 6. Apply ST7789V full-color IDMOFF + DISPON after Firefox has painted
+        # 6. Apply proven 3-byte ST7789V IDMOFF + NORON + DISPON for full 65K color
         /usr/bin/python3 /opt/atom_studio/fix_lcd_idmoff.py >/dev/null 2>&1 || true
         xset s off -dpms s noblank >/dev/null 2>&1 || true
     ) &
