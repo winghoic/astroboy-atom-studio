@@ -1732,6 +1732,12 @@ class AtomStandaloneStudio:
         self._eye_auto_off = False
         self.eye_led = {"on": True, "r": 100, "g": 100, "b": 100, "hex": "#ffffff", "mode": "solid", "preset": "white"}
 
+        # Active Fall-Protection Watchdog (IMU + foot-pressure monitor while standing)
+        self._fall_guard_enabled = True
+        self._fall_triggered = False
+        self._posture_transitioning = False
+        self._last_fall_event = None
+
         # WebSocket subscribers
         self._ws_lock = threading.Lock()
         self.sockets = set()
@@ -1742,6 +1748,9 @@ class AtomStandaloneStudio:
 
         # Start background battery / CPU / servo thermal health monitor
         self._start_health_monitor()
+
+        # Start Active Fall-Protection Watchdog (auto-tuck on backward tip + instant Torque OFF + Cantonese alert)
+        self._start_fall_watchdog()
 
         # Start always-on Cantonese wake-word listener if enabled
         if self._hf_enabled:
@@ -1805,6 +1814,9 @@ class AtomStandaloneStudio:
             "locked_region": "lower" if self.upper_body_only else None,
             "posture": self.posture,
             "standing_torque_held": bool(self.actuator.keep_standing_torque),
+            "fall_guard_enabled": bool(self._fall_guard_enabled),
+            "fall_triggered": bool(self._fall_triggered),
+            "last_fall_event": self._last_fall_event,
         }
 
     def driver_status(self):
@@ -2933,6 +2945,7 @@ class AtomStandaloneStudio:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
         self.stop_patrol()
         self.stop_factory_media()
+        self._fall_triggered = False
         self.actuator.keep_standing_torque = True
         stage_results = []
         with self._motion_lock:
@@ -2975,6 +2988,196 @@ class AtomStandaloneStudio:
             "pose": dict(self.pose),
             "safety": self.safety_status(),
         }
+
+    def _start_fall_watchdog(self):
+        if not self._hw_enabled:
+            return
+        t = threading.Thread(target=self._fall_watchdog_loop, daemon=True)
+        t.start()
+
+    def _speak_fall_alert_async(self, text):
+        def _worker():
+            try:
+                tts = self.synthesize_tts(text, speak_on_robot=True)
+                self.broadcast("speak", {"text": text, "lang": "zh-HK", "audio": tts})
+            except Exception:
+                pass
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _handle_fall_detected(self, bal, direction):
+        self._fall_triggered = True
+        self.actuator.keep_standing_torque = False
+        self.stop_patrol()
+        self.stop_factory_media()
+        pitch = bal.get("pitch_fwd_deg", 0.0)
+        roll = bal.get("roll_deg", 0.0)
+        az = bal.get("az", -9.8)
+
+        # Protective action based on Kodansha SystemMotion (taoreru_ushiro_standup / taoreru_mae_standup)
+        if direction == "backward" and az <= -4.5:
+            # Backward tip: quickly swing arms forward & tuck legs toward seated to cushion landing, then Torque OFF!
+            try:
+                tuck_hw = {
+                    4: -110.0, 7: -110.0, 6: 35.0, 9: -35.0,
+                    11: -55.0, 16: -55.0, 12: 80.0, 17: 80.0, 13: -38.0, 18: -38.0,
+                }
+                self.actuator.drive_sync_batch(tuck_hw, duration_sec=0.35, enable_all_torque=False)
+                time.sleep(0.42)
+            except Exception:
+                pass
+            try:
+                self.actuator.set_torque([], False, upper_body_only=False)
+            except Exception:
+                pass
+            alert_yue = "哎呀！我向後傾呀！已經自動收腳緩衝同關閉摩打保護齒輪，請幫手扶好我啦！"
+            self.set_eye_light(preset="red", on=True, mode="blink")
+        elif direction == "forward" and az <= -4.5:
+            # Forward tip: guard chest screen with arms, then immediately cut Torque OFF!
+            try:
+                guard_hw = {4: -115.0, 7: -115.0, 6: 35.0, 9: -35.0}
+                self.actuator.drive_sync_batch(guard_hw, duration_sec=0.30, enable_all_torque=False)
+                time.sleep(0.35)
+            except Exception:
+                pass
+            try:
+                self.actuator.set_torque([], False, upper_body_only=False)
+            except Exception:
+                pass
+            alert_yue = "哎呀！我向前跌呀！已經即刻舉手護胸同關閉摩打保護齒輪，快啲扶起我啦！"
+            self.set_eye_light(preset="red", on=True, mode="blink")
+        elif direction == "lifted":
+            # Gently picked up off the table while standing -> immediately relax torque so legs don't fight in mid-air
+            try:
+                self.actuator.set_torque([], False, upper_body_only=False)
+            except Exception:
+                pass
+            alert_yue = "喂！你抱起咗我呀？已經幫你放鬆晒啲摩打啦！"
+            self.set_eye_light(preset="yellow", on=True, mode="solid")
+        else:
+            # Sideways tip or already fallen -> instant Torque OFF to prevent gear stripping
+            try:
+                self.actuator.set_torque([], False, upper_body_only=False)
+            except Exception:
+                pass
+            alert_yue = "哎呀！我跌親呀！已經即刻關閉摩打保護齒輪，快啲扶起我啦！"
+            self.set_eye_light(preset="red", on=True, mode="blink")
+
+        self.posture = "seated"
+        self.expression = "thinking"
+        self.speech_caption = alert_yue
+        self._last_fall_event = {
+            "at": _hk_now().strftime("%H:%M:%S"),
+            "direction": direction,
+            "pitch_fwd_deg": pitch,
+            "roll_deg": roll,
+            "az": az,
+        }
+        self.broadcast("terminal_log", {
+            "role": "sys",
+            "prefix": "[FALL-GUARD]",
+            "text": "🛡️ 跌倒保護觸發 ({0} | Pitch {1:+.1f}°, Roll {2:+.1f}°, az={3:.2f}) → 已關閉摩打！".format(
+                direction, pitch, roll, az
+            ),
+        })
+        self.broadcast("safety")
+        self.broadcast("expression")
+        self._speak_fall_alert_async(alert_yue)
+
+    def _fall_watchdog_loop(self):
+        tip_streak = 0
+        lift_streak = 0
+        stable_streak = 0
+        while True:
+            try:
+                armed = (
+                    self._fall_guard_enabled
+                    and self._hw_enabled
+                    and (not self.estop_active)
+                    and (not self.upper_body_only)
+                    and (self.posture == "standing" or self.actuator.keep_standing_torque)
+                )
+                if not armed and not self._fall_triggered:
+                    tip_streak = 0
+                    lift_streak = 0
+                    time.sleep(0.8)
+                    continue
+
+                bal = self.actuator.read_balance_sensors(ensure_fresh=False)
+                if not bal.get("available") or bal.get("age_sec", 99.0) > 1.5:
+                    time.sleep(0.25)
+                    continue
+
+                # Auto-rearm once user sets ATOM safely upright/seated and still for ~2s
+                if self._fall_triggered:
+                    if (not bal.get("is_fallen_or_tilted")) and bal.get("gyro_max", 99.0) < 4.0:
+                        stable_streak += 1
+                        if stable_streak >= 8:
+                            self._fall_triggered = False
+                            stable_streak = 0
+                    else:
+                        stable_streak = 0
+                    time.sleep(0.25)
+                    continue
+
+                az = bal.get("az", -9.8)
+                pitch = bal.get("pitch_fwd_deg", 0.0)
+                roll = bal.get("roll_deg", 0.0)
+                l_f = bal.get("left_force", 50.0)
+                r_f = bal.get("right_force", 50.0)
+
+                # 1. Instant trigger on severe unmistakable fall (even during posture transitions)
+                if az > -7.2 or abs(roll) > 18.0 or pitch < -18.0 or pitch > 28.0:
+                    if pitch < -15.0 and az <= -4.5:
+                        direction = "backward"
+                    elif pitch > 18.0 and az <= -4.5:
+                        direction = "forward"
+                    elif abs(roll) > 18.0 and az <= -4.5:
+                        direction = "sideways"
+                    else:
+                        direction = "fallen"
+                    self._handle_fall_detected(bal, direction)
+                    tip_streak = 0
+                    lift_streak = 0
+                    time.sleep(0.5)
+                    continue
+
+                # 2. Early tip / pickup detection while standing idle (debounced to prevent false alarms)
+                if not self._posture_transitioning:
+                    early_dir = None
+                    if pitch < -13.0:
+                        early_dir = "backward"
+                    elif pitch > 16.0:
+                        early_dir = "forward"
+                    elif abs(roll) > 12.0:
+                        early_dir = "sideways"
+
+                    if early_dir is not None:
+                        tip_streak += 1
+                        if tip_streak >= 2:
+                            self._handle_fall_detected(bal, early_dir)
+                            tip_streak = 0
+                            lift_streak = 0
+                            time.sleep(0.5)
+                            continue
+                    else:
+                        tip_streak = 0
+
+                    if l_f < 6.0 and r_f < 6.0:
+                        lift_streak += 1
+                        if lift_streak >= 3:
+                            self._handle_fall_detected(bal, "lifted")
+                            tip_streak = 0
+                            lift_streak = 0
+                            time.sleep(0.5)
+                            continue
+                    else:
+                        lift_streak = 0
+                else:
+                    tip_streak = 0
+                    lift_streak = 0
+            except Exception:
+                pass
+            time.sleep(0.15)
 
     def _trim_standing_balance(self, max_passes=2):
         """
@@ -3048,6 +3251,7 @@ class AtomStandaloneStudio:
             raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
         self.stop_patrol()
         self.stop_factory_media()
+        self._fall_triggered = False
         self.actuator.keep_standing_torque = True
 
         # --- PRE-ACTION REAL POSTURE & BALANCE CHECK ---
@@ -3145,29 +3349,30 @@ class AtomStandaloneStudio:
             except Exception:
                 pass
         try:
+            self._posture_transitioning = True
             with self._motion_lock:
                 if self._hw_enabled and os.path.exists(STM32_TOOL):
                     try:
                         _run([STM32_TOOL, "-61"], timeout=3)
                     except Exception:
                         pass
-                if not self.estop_active:
+                if not self.estop_active and not self._fall_triggered:
                     if self._hw_enabled:
                         hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
                     self.pose.update(prep_ui)
                     self.broadcast("pose")
                     self._wait_interruptible(0.85)
                 # Before sitting down from standing, re-center standing pitch if it drifted >1.5 deg
-                if not self.estop_active and target_posture == "seated" and pre_bal.get("available"):
+                if not self.estop_active and not self._fall_triggered and target_posture == "seated" and pre_bal.get("available"):
                     if abs(pre_bal.get("pitch_fwd_deg", 0.0)) > 1.5:
                         hw_res["pre_sit_trim"] = self._trim_standing_balance(max_passes=1)
-                if not self.estop_active:
+                if not self.estop_active and not self._fall_triggered:
                     if self._hw_enabled:
                         hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
                     self.pose.update(leg_ui)
                     self.broadcast("pose")
                     self._wait_interruptible(float(duration_sec) + 0.35)
-                if not self.estop_active and target_posture == "seated":
+                if not self.estop_active and not self._fall_triggered and target_posture == "seated":
                     self.actuator.keep_standing_torque = False
                     # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates 12s stall buzz & EMI!
                     if self._hw_enabled:
@@ -3175,12 +3380,12 @@ class AtomStandaloneStudio:
                             self.actuator.set_torque([], False, upper_body_only=False)
                         except Exception:
                             pass
-                elif not self.estop_active and target_posture == "standing":
+                elif not self.estop_active and not self._fall_triggered and target_posture == "standing":
                     # Active closed-loop balance trim after Stand Up -> cancels cumulative pitch drift across cycles!
                     self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
                     hw_res["post_stand_trim"] = self._trim_standing_balance(max_passes=2)
 
-            if not self.estop_active:
+            if not self.estop_active and not self._fall_triggered:
                 self.posture = target_posture
                 if target_posture == "seated":
                     self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
@@ -3196,6 +3401,7 @@ class AtomStandaloneStudio:
                 self.broadcast("pose")
                 self.broadcast("safety")
         finally:
+            self._posture_transitioning = False
             if muted_for_sit:
                 try:
                     time.sleep(0.15)
@@ -3204,7 +3410,7 @@ class AtomStandaloneStudio:
                     pass
         post_bal = self.actuator.read_balance_sensors(ensure_fresh=False) if self._hw_enabled else {}
         return {
-            "ok": not self.estop_active,
+            "ok": (not self.estop_active) and (not self._fall_triggered),
             "posture": self.posture,
             "balance": post_bal,
             "hw": hw_res,
