@@ -231,6 +231,74 @@ FACTORY_DANCES = [
         "acts": ["/media/atom/usr_palro/etc/apl/AtomMarchDanceApp/AtomMarch.act"],
     },
     {
+        "id": "children_of_atom",
+        "title": "Children of Atom (アトムの子 — 『歌って踊る』編)",
+        "title_yue": "阿童木之子（原裝跳舞+歌 · 198 格舞步）",
+        "duration_label": "1:25",
+        "audio": "/media/atom/usr_palro/etc/apl/ChildrenOfAtom/ChildrenOfAtom_2b.mp3",
+        "video": None,
+        "acts": ["/media/atom/usr_palro/etc/apl/ChildrenOfAtom/ChildrenOfAtom.act"],
+    },
+    {
+        "id": "atom_rap",
+        "title": "ATOM Rap (アトム RAP — 『歌って踊る』編)",
+        "title_yue": "小飛俠阿童木 RAP（原裝跳舞+說唱）",
+        "duration_label": "0:41",
+        "audio": "/media/atom/usr_palro/etc/apl/MFARap/AtomRap_2c.mp3",
+        "video": None,
+        "acts": ["/media/atom/usr_palro/etc/apl/MFARap/MFARap.act"],
+    },
+    {
+        "id": "happy_hand",
+        "title": "If You're Happy & You Know It (幸せなら手をたたこう)",
+        "title_yue": "如果你開心就拍拍手（原裝拍手跳舞+歌）",
+        "duration_label": "0:48",
+        "audio": "/home/atom/AtomData/etc/sound/happyhand.mp3",
+        "video": None,
+        "acts": [
+            "/home/atom/AtomData/etc/motion/Motion/happyhand.act",
+            "/home/atom/AtomData/etc/motion/Motion/happyhand1.act",
+        ],
+        "loop_acts": True,
+    },
+    {
+        "id": "atom_xmas_eve",
+        "title": "Christmas Eve (クリスマス・イブ)",
+        "title_yue": "平安夜聖誕舞（原裝跳舞+歌）",
+        "duration_label": "1:15",
+        "audio": "/media/atom/usr_palro/etc/apl/AtomXmasEve/ChristmasEve.mp3",
+        "video": None,
+        "acts": ["/media/atom/usr_palro/etc/apl/AtomXmasEve/AtomXmasEve.act"],
+    },
+    {
+        "id": "happy_bd_orig",
+        "title": "Original Happy Birthday Dance (ハッピーバースデイ♪)",
+        "title_yue": "原裝講談社生日快樂舞（上半身原裝舞步+歌）",
+        "duration_label": "0:42",
+        "audio": "/home/atom/AtomData/etc/sound/happybd.mp3",
+        "video": None,
+        "acts": ["/home/atom/AtomData/etc/motion/Motion/upper_happyBD.act"],
+    },
+    {
+        "id": "furusato_dance",
+        "title": "Furusato Hometown Dance (ふるさと)",
+        "title_yue": "故鄉之歌跳舞（原裝跳舞+歌）",
+        "duration_label": "0:45",
+        "audio": "/home/atom/AtomData/etc/sound/furusato_song.mp3",
+        "video": None,
+        "acts": ["/home/atom/AtomData/etc/motion/Motion/furusato_danc_song.act"],
+    },
+    {
+        "id": "makka_na_taiyo",
+        "title": "Makka na Taiyo (真っ赤な太陽)",
+        "title_yue": "火紅的太陽（原裝歌曲+跳舞）",
+        "duration_label": "2:15",
+        "audio": "/home/atom/AtomData/etc/sound/makka_na_taiyo_mix-down.mp3",
+        "video": None,
+        "acts": ["/home/atom/AtomData/etc/motion/Motion/dance.act"],
+        "loop_acts": True,
+    },
+    {
         "id": "fortune_cookie",
         "title": "Koisuru Fortune Cookie (恋するフォーチュンクッキー)",
         "title_yue": "戀愛幸運曲奇（原裝跳舞+歌）",
@@ -309,6 +377,12 @@ FACTORY_VIDEOS = [
 
 FACTORY_SONGS = [
     {"id": "song_atom_march", "title": "Astro Boy Theme March", "title_yue": "小飛俠阿童木主題曲", "path": "/media/atom/usr_palro/etc/apl/AtomMarchDanceApp/Atom_2a_wVo_treat.mp3"},
+    {"id": "song_children_of_atom", "title": "Children of Atom (アトムの子)", "title_yue": "阿童木之子 (アトムの子)", "path": "/media/atom/usr_palro/etc/apl/ChildrenOfAtom/ChildrenOfAtom_2b.mp3"},
+    {"id": "song_atom_rap", "title": "ATOM Rap (アトム RAP)", "title_yue": "小飛俠阿童木 RAP", "path": "/media/atom/usr_palro/etc/apl/MFARap/AtomRap_2c.mp3"},
+    {"id": "song_happy_hand", "title": "If You're Happy & You Know It (幸せなら手をたたこう)", "title_yue": "如果你開心就拍拍手", "path": "/home/atom/AtomData/etc/sound/happyhand.mp3"},
+    {"id": "song_xmas_eve", "title": "Christmas Eve (クリスマス・イブ)", "title_yue": "聖誕平安夜", "path": "/media/atom/usr_palro/etc/apl/AtomXmasEve/ChristmasEve.mp3"},
+    {"id": "song_happy_bd", "title": "Original Happy Birthday Song", "title_yue": "原裝生日快樂歌", "path": "/home/atom/AtomData/etc/sound/happybd.mp3"},
+    {"id": "song_makka_taiyo", "title": "Makka na Taiyo (真っ赤な太陽)", "title_yue": "火紅的太陽", "path": "/home/atom/AtomData/etc/sound/makka_na_taiyo_mix-down.mp3"},
     {"id": "song_fortune", "title": "Koisuru Fortune Cookie", "title_yue": "戀愛幸運曲奇", "path": "/media/atom/usr_palro/etc/apl/FortuneCookieDanceApp/KoisuruFortuneCooki.mp3"},
     {"id": "song_sekai", "title": "Sekai ni Hitotsu Dake no Hana", "title_yue": "世界上唯一的花", "path": "/media/atom/usr_palro/etc/apl/SekainihitotuDanceApp/SekainiHitotu.mp3"},
     {"id": "song_palro_theme", "title": "Original Robot Theme Song", "title_yue": "機械人原裝主題曲", "path": "/home/atom/AtomData/etc/sound/1_palro_theme_song.wav"},
@@ -2516,8 +2590,17 @@ class AtomStandaloneStudio:
             t0 = time.time()
             idx = 0
             n = len(timeline)
+            loop_acts = bool(item.get("loop_acts"))
             try:
-                while idx < n and not self._media_stop.is_set() and not self.estop_active:
+                while not self._media_stop.is_set() and not self.estop_active:
+                    if idx >= n:
+                        if loop_acts and n > 0 and proc is not None and proc.poll() is None:
+                            idx = 0
+                            t0 = time.time()
+                        else:
+                            break
+                    if proc is not None and proc.poll() is not None:
+                        break
                     now_rel = time.time() - t0
                     # Advance to the latest pose matching current wall-clock time (keeps sync with music!)
                     while idx + 1 < n and timeline[idx + 1][0] <= now_rel + 0.15:
@@ -4013,11 +4096,39 @@ class AtomStandaloneStudio:
                     pass
             return {"reply_yue": reply, "mode": "instant_time", "tool_events": [{"tool": "get_current_time"}], "tts": tts_meta}
 
-        # 3. Original Factory Dances (Tab 5)
+        # 3. Original Factory Dances (Tab 5 — all 15 restored Kodansha factory dances!)
         if any(w in lower for w in ("廣播體操", "做早操", "做體操", "早操")):
             self.play_factory_dance("radio_taiso_orig")
             reply = "好呀！一齊跟住音樂做原裝廣播體操啦！"
             return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "radio_taiso_orig"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("阿童木之子", "阿童木嘅仔", "children of atom", "アトムの子")):
+            self.play_factory_dance("children_of_atom")
+            reply = "好呀！為你表演原裝《阿童木之子》歌舞！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "children_of_atom"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("唱rap", "跳rap", "阿童木rap", "說唱", "rap")):
+            self.play_factory_dance("atom_rap")
+            reply = "Yo！睇住小飛俠原裝阿童木 RAP 啦！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "atom_rap"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("拍拍手", "拍手舞", "如果你開心", "幸せなら手をたたこう", "happy hand")):
+            self.play_factory_dance("happy_hand")
+            reply = "如果你開心就拍拍手！一齊跟住小飛俠拍手跳舞啦！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "happy_hand"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("平安夜", "聖誕舞", "聖誕歌", "christmas")):
+            self.play_factory_dance("atom_xmas_eve")
+            reply = "聖誕快樂！為你跳原裝《聖誕平安夜》！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "atom_xmas_eve"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("原裝生日舞", "生日舞")):
+            self.play_factory_dance("happy_bd_orig")
+            reply = "祝你生日快樂！為你跳原裝講談社生日快樂舞！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "happy_bd_orig"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("故鄉舞", "故鄉之歌")):
+            self.play_factory_dance("furusato_dance")
+            reply = "好呀！為你表演原裝《故鄉之歌》跳舞！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "furusato_dance"}}], "tts": {"mode": "none"}}
+        if any(w in lower for w in ("火紅太陽", "火紅的太陽", "真赤な太陽")):
+            self.play_factory_dance("makka_na_taiyo")
+            reply = "好呀！一齊跳熱血嘅《火紅的太陽》！"
+            return {"reply_yue": reply, "mode": "instant_dance", "tool_events": [{"tool": "play_original_dance", "args": {"dance_id": "makka_na_taiyo"}}], "tts": {"mode": "none"}}
         if any(w in lower for w in ("幸運曲奇", "曲奇舞", "fortune cookie")):
             self.play_factory_dance("fortune_cookie")
             reply = "嚟啦！跳隻戀愛幸運曲奇畀你睇！"
