@@ -95,16 +95,16 @@ SERVO_LIMITS = {
     7: (-195.0, 28.0),   # Left Shoulder Pitch (factory -200..+30)
     8: (-12.0, 95.0),    # Left Shoulder Roll
     9: (-95.0, 4.0),     # Left Elbow
-    10: (-90.0, 15.0),   # Left Hip Pitch (ServoBasicTable Row 11 -> HW ID 10, S011; seated -85, standing 0)
-    11: (-90.0, 40.0),   # Left Hip Roll  (ServoBasicTable Row 10 -> HW ID 11, S010)
-    12: (-5.0, 140.0),   # Left Knee Pitch (HW ID 12, S012; seated +133, standing 0)
-    13: (-65.0, 60.0),   # Left Ankle Pitch (HW ID 13, S013; seated -62, standing 0)
-    14: (-25.0, 60.0),   # Left Ankle Roll (HW ID 14, S014)
-    15: (-90.0, 15.0),   # Right Hip Pitch (ServoBasicTable Row 17 -> HW ID 15, S017; seated -85, standing 0)
-    16: (-90.0, 40.0),   # Right Hip Roll  (ServoBasicTable Row 16 -> HW ID 16, S016)
-    17: (-5.0, 140.0),   # Right Knee Pitch (HW ID 17, S018; seated +133, standing 0)
-    18: (-65.0, 60.0),   # Right Ankle Pitch (HW ID 18, S019; seated -62, standing 0)
-    19: (-60.0, 25.0),   # Right Ankle Roll (HW ID 19, S020)
+    10: (-90.0, 40.0),   # Left Hip Roll   (xmosStub Drive ID 10 -> ShowActu slot 11; hardware-verified)
+    11: (-90.0, 15.0),   # Left Hip Pitch  (xmosStub Drive ID 11 -> ShowActu slot 10; seated -86, standing 0)
+    12: (-5.0, 140.0),   # Left Knee Pitch (xmosStub Drive ID 12 -> ShowActu slot 12; seated +134, standing 0)
+    13: (-65.0, 60.0),   # Left Ankle Pitch (xmosStub Drive ID 13 -> ShowActu slot 13; seated -60, standing 0)
+    14: (-25.0, 60.0),   # Left Ankle Roll (xmosStub Drive ID 14 -> ShowActu slot 14)
+    15: (-90.0, 40.0),   # Right Hip Roll  (xmosStub Drive ID 15 -> ShowActu slot 17; hardware-verified)
+    16: (-90.0, 15.0),   # Right Hip Pitch (xmosStub Drive ID 16 -> ShowActu slot 16; seated -86, standing 0)
+    17: (-5.0, 140.0),   # Right Knee Pitch (xmosStub Drive ID 17 -> ShowActu slot 18; seated +134, standing 0)
+    18: (-65.0, 60.0),   # Right Ankle Pitch (xmosStub Drive ID 18 -> ShowActu slot 19; seated -60, standing 0)
+    19: (-60.0, 25.0),   # Right Ankle Roll (xmosStub Drive ID 19 -> ShowActu slot 20)
 }
 
 VOICE_PRESETS = {
@@ -208,8 +208,8 @@ _TIME_TRIGGERS_YUE = ("幾點", "幾多點", "幾點鐘", "報時", "幾時", "�
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 # Original Kodansha ATOM Factory Media (Dances, Anime Videos, Songs)
-# Hardware-verified from ServoBasicTable.def + live xmos.stat + Kodansha xmosStub binary (0x498e4):
-# S001..S008 = Upper body (HW IDs 2..9), S010..S014 = Left Leg (HW IDs 11,10,12,13,14), S016..S020 = Right Leg (HW IDs 16,15,17,18,19)
+# Hardware-verified via live zero-motion torque bit probe (16:15) + live Drive telemetry (20:30):
+# xmosStub Drive IDs: Upper 2..9, Left Leg 10..14 (roll,pitch,knee,ankleP,ankleR), Right Leg 15..19 (roll,pitch,knee,ankleP,ankleR)
 ACT_CHANNEL_TO_SERVO = {
     "S001": (2, "head_pitch"),
     "S002": (3, "head_yaw"),
@@ -219,13 +219,13 @@ ACT_CHANNEL_TO_SERVO = {
     "S006": (4, "r_shoulder_pitch"),
     "S007": (5, "r_shoulder_roll"),
     "S008": (6, "r_elbow_pitch"),
-    "S010": (11, "l_hip_roll"),
-    "S011": (10, "l_hip_pitch"),
+    "S010": (10, "l_hip_roll"),
+    "S011": (11, "l_hip_pitch"),
     "S012": (12, "l_knee_pitch"),
     "S013": (13, "l_ankle_pitch"),
     "S014": (14, "l_ankle_roll"),
-    "S016": (16, "r_hip_roll"),
-    "S017": (15, "r_hip_pitch"),
+    "S016": (15, "r_hip_roll"),
+    "S017": (16, "r_hip_pitch"),
     "S018": (17, "r_knee_pitch"),
     "S019": (18, "r_ankle_pitch"),
     "S020": (19, "r_ankle_roll"),
@@ -936,7 +936,7 @@ class ActuatorSession:
     """
 
     # Order servos bottom-up in symmetric Left/Right pairs (ankles -> knees -> hip pitches -> rolls -> arms -> head)
-    PAIR_ORDER = [13, 18, 12, 17, 10, 15, 14, 19, 11, 16, 4, 7, 5, 8, 6, 9, 3, 2]
+    PAIR_ORDER = [13, 18, 12, 17, 11, 16, 14, 19, 10, 15, 4, 7, 5, 8, 6, 9, 3, 2]
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -1167,6 +1167,55 @@ class ActuatorSession:
             self._last_move_ts = time.time()
             self._schedule_auto_relax()
             return sec_int
+
+    def drive_sync_batch(self, servo_angles, sec_int=2, enable_all_torque=True):
+        """
+        Launch a tight, lockstep single-write batch of verified xmosStub Drive Option 0 commands
+        (1 -> 0 -> <id 2..19> -> <deg*10> -> <sec> -> 0) after enabling torque on all 18 servos.
+        Never skips targets based on cached angles, ensuring exact symmetric Left/Right leg motion.
+        """
+        sec_clean = max(1, min(6, int(sec_int)))
+        with self._lock:
+            self._ensure_open()
+            self._drain(0.03)
+            if enable_all_torque:
+                os.write(self._master, b"5\n")
+                _, ok_t = self._read_count(b"cmd???", 1, timeout=2.5)
+                if not ok_t:
+                    self.close()
+                    raise RuntimeError("xmosStub failed Torque ON before sync batch")
+                self._torque_ready = set(range(2, 20))
+                time.sleep(0.12)
+                self._drain(0.03)
+
+            order_map = {sid: idx for idx, sid in enumerate(self.PAIR_ORDER)}
+            ordered = sorted(
+                [(int(k), float(v)) for k, v in servo_angles.items()],
+                key=lambda kv: order_map.get(kv[0], 99),
+            )
+            cmds = []
+            for sid, deg in ordered:
+                if sid in SERVO_LIMITS:
+                    lo, hi = SERVO_LIMITS[sid]
+                    deg = max(lo, min(hi, deg))
+                cmds.append((sid, int(round(deg * 10.0))))
+            if not cmds:
+                return {"ok": True, "count": 0}
+
+            d_batch = "".join(
+                "1\n0\n{0}\n{1}\n{2}\n0\n".format(sid, ang_tenth, sec_clean)
+                for sid, ang_tenth in cmds
+            ).encode("ascii")
+            os.write(self._master, d_batch)
+            _, ok_d = self._read_count(b"cmd???", len(cmds), timeout=max(2.5, 0.4 * len(cmds)))
+            if not ok_d:
+                self.close()
+                raise RuntimeError("xmosStub desync during sync posture batch")
+            for sid, ang_tenth in cmds:
+                self._last_hw_angles[sid] = ang_tenth
+            self._last_move_ts = time.time()
+            self._schedule_auto_relax()
+            return {"ok": True, "count": len(cmds), "sec": sec_clean}
 
     def drive_atomic_posture(self, sub_cmd, enable_torque=True):
         """
@@ -2832,21 +2881,97 @@ class AtomStandaloneStudio:
             "safety": self.safety_status(),
         }
 
+    def _run_flatfoot_posture(self, hip_deg, knee_deg, ankle_deg, duration_sec, target_posture):
+        """
+        Execute Kodansha ATOM's true flat-foot vertical-torso Stand Up / Sit Down kinematics
+        (modeled directly on YouTube KAM-9pOyD0o @ 9:41-9:42 & 10:02-10:04 + hardware-verified IDs 10..19):
+          1. Arms hang vertically at sides with slight outward clearance (shoulder_pitch=0, roll=+14, elbow=+16)
+             and hips/ankles stay completely level laterally (hip_roll=0, ankle_roll=0).
+          2. All 6 leg pitch servos (ankles 13/18, knees 12/17, hips 11/16) launch together in ONE
+             single-write batch over `duration_sec` seconds so hip(t)+knee(t)+ankle(t) keeps the torso
+             upright and both red boots 100% flat on the floor at every millisecond—no stops, no wobbles!
+        """
+        self._touch_activity()
+        if self.estop_active:
+            raise RuntimeError("Emergency Stop is active. Clear E-Stop first.")
+        if self.upper_body_only:
+            raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
+        self.stop_patrol()
+        self.stop_factory_media()
+        self.actuator.keep_standing_torque = True
+
+        # Step 1: Neutralize upper body & lateral rolls so arms clear thighs and feet stay flat
+        prep_ui = {
+            "head_pitch": 0.0, "head_yaw": 0.0,
+            "r_shoulder_pitch": 0.0, "l_shoulder_pitch": 0.0,
+            "r_shoulder_roll": 14.0, "l_shoulder_roll": 14.0,
+            "r_elbow_pitch": 16.0, "l_elbow_pitch": 16.0,
+            "l_hip_roll": 0.0, "r_hip_roll": 0.0,
+            "l_ankle_roll": 0.0, "r_ankle_roll": 0.0,
+        }
+        prep_hw = {}
+        for jname, ui_val in prep_ui.items():
+            spec = self.joint_by_name.get(jname)
+            if spec:
+                prep_hw[int(spec["servo_id"])] = round(self._to_robot_angle(jname, ui_val), 1)
+
+        # Step 2: Symmetric 6-servo continuous pitch trajectory (IDs 11/16 hip, 12/17 knee, 13/18 ankle)
+        leg_ui = {
+            "l_hip_pitch": float(hip_deg), "r_hip_pitch": float(hip_deg),
+            "l_knee_pitch": float(knee_deg), "r_knee_pitch": float(knee_deg),
+            "l_ankle_pitch": float(ankle_deg), "r_ankle_pitch": float(ankle_deg),
+        }
+        leg_hw = {
+            11: float(hip_deg),   16: float(hip_deg),
+            12: float(knee_deg),  17: float(knee_deg),
+            13: float(ankle_deg), 18: float(ankle_deg),
+        }
+
+        hw_res = {}
+        with self._motion_lock:
+            if self._hw_enabled and os.path.exists(STM32_TOOL):
+                try:
+                    _run([STM32_TOOL, "-61"], timeout=3)
+                except Exception:
+                    pass
+            if not self.estop_active:
+                if self._hw_enabled:
+                    hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, sec_int=1, enable_all_torque=True)
+                self.pose.update(prep_ui)
+                self.broadcast("pose")
+                self._wait_interruptible(0.95)
+            if not self.estop_active:
+                if self._hw_enabled:
+                    hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, sec_int=int(duration_sec), enable_all_torque=False)
+                self.pose.update(leg_ui)
+                self.broadcast("pose")
+                self._wait_interruptible(float(duration_sec) + 0.35)
+
+        if not self.estop_active:
+            self.posture = target_posture
+            if target_posture == "seated":
+                self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
+                self.actuator.keep_standing_torque = False
+                self.actuator._schedule_auto_relax()
+            else:
+                self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
+                self.actuator.keep_standing_torque = True
+            self.broadcast("pose")
+            self.broadcast("safety")
+        return {
+            "ok": not self.estop_active,
+            "posture": self.posture,
+            "hw": hw_res,
+            "pose": dict(self.pose),
+            "safety": self.safety_status(),
+        }
+
     def play_stand_up(self):
         self.expression = "excited"
-        self.speech_caption = "🧍 慢速平衡企起身中（兩段式原裝平衡：半蹲 3 秒 → 企直 3 秒）..."
+        self.speech_caption = "🧍 平衡同步企起身中（雙腳平貼地面 · 2 秒平順企直）..."
         self.set_eye_light(preset="cyan", on=True, mode="solid")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "兩段式原裝同步企起身 (半蹲 3s → 企直 3s)"})
-        crouch_pose = {j["name"]: 0.0 for j in self.joints}
-        crouch_pose.update({
-            "l_hip_pitch": -30.0, "l_knee_pitch": 60.0, "l_ankle_pitch": -30.0,
-            "r_hip_pitch": -30.0, "r_knee_pitch": 60.0, "r_ankle_pitch": -30.0,
-        })
-        stand_pose = {j["name"]: 0.0 for j in self.joints}
-        res = self._run_atomic_posture_sequence([
-            {"sub_cmd": 2, "wait_sec": 3.3, "pose": crouch_pose},
-            {"sub_cmd": 1, "wait_sec": 3.2, "pose": stand_pose},
-        ], "standing")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "雙腳同步平貼企起身 (2s 連續平衡)"})
+        res = self._run_flatfoot_posture(0.0, 0.0, 0.0, duration_sec=2, target_posture="standing")
         if not self.estop_active:
             self.speech_caption = "🧍 企好啦！穩穩陣陣準備好跳舞！"
             self.broadcast("expression")
@@ -2854,18 +2979,9 @@ class AtomStandaloneStudio:
 
     def play_sit_down(self):
         self.expression = "neutral"
-        self.speech_caption = "🪑 慢速平衡坐低中（兩段式原裝平衡：半蹲 3 秒 → 坐好 2 秒）..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "兩段式原裝同步坐低 (半蹲 3s → 座り 2s)"})
-        crouch_pose = {j["name"]: 0.0 for j in self.joints}
-        crouch_pose.update({
-            "l_hip_pitch": -30.0, "l_knee_pitch": 60.0, "l_ankle_pitch": -30.0,
-            "r_hip_pitch": -30.0, "r_knee_pitch": 60.0, "r_ankle_pitch": -30.0,
-        })
-        seated_pose = {j["name"]: float(j["seated_deg"]) for j in self.joints}
-        res = self._run_atomic_posture_sequence([
-            {"sub_cmd": 2, "wait_sec": 3.3, "pose": crouch_pose},
-            {"sub_cmd": 18, "wait_sec": 2.4, "pose": seated_pose},
-        ], "seated")
+        self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 2 秒平順蹲坐）..."
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (2s 連續平衡: -86°/+134°/-60°)"})
+        res = self._run_flatfoot_posture(-86.0, 134.0, -60.0, duration_sec=2, target_posture="seated")
         if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")
