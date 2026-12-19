@@ -267,7 +267,8 @@ function renderAvatar() {
     legLabel.textContent = "LEGS LOCKED (SEATED SAFE MODE)";
     legLabel.setAttribute("fill", "#4ade80");
   } else {
-    legLabel.textContent = "FULL-BODY UNLOCKED (USE STAND!)";
+    const postureTag = state.safety.posture === "standing" ? "STANDING · TORQUE HELD" : "SEATED · READY TO STAND";
+    legLabel.textContent = `LEGS UNLOCKED (${postureTag})`;
     legLabel.setAttribute("fill", "#f59e0b");
   }
 
@@ -279,13 +280,13 @@ function renderAvatar() {
     .join("");
 
   // Sync slider values without interrupting user drag
-  upperJoints.forEach((j) => {
+  state.joints.forEach((j) => {
     const input = document.getElementById(`slider-${j.name}`);
     const val = document.getElementById(`val-${j.name}`);
     if (input && document.activeElement !== input) {
       input.value = Number(p[j.name] ?? j.seated_deg);
     }
-    if (val) val.textContent = `${Number(p[j.name] ?? j.seated_deg).toFixed(0)}°`;
+    if (val) val.textContent = `${Number(p[j.name] ?? j.seated_deg).toFixed(0)}°${state.safety.upper_body_only && j.region === "lower" ? " 🔒" : ""}`;
   });
 
   // Sync Surveillance Pan/Tilt sliders with live head pose
@@ -407,38 +408,55 @@ function renderSliders() {
   upperEl.innerHTML = upperHtml;
 
   let lowerHtml = "";
+  const lowerLocked = !!state.safety.upper_body_only;
   state.joints
     .filter((j) => j.region === "lower")
     .forEach((j) => {
       const cur = Number(state.pose[j.name] ?? j.seated_deg);
-      lowerHtml += `
-        <div class="slider-row">
-          <div class="slider-top">
-            <span>${j.label_yue} (${j.name})</span>
-            <strong>${cur.toFixed(0)}° ${state.safety.upper_body_only ? "🔒" : ""}</strong>
-          </div>
-        </div>`;
+      if (lowerLocked) {
+        lowerHtml += `
+          <div class="slider-row">
+            <div class="slider-top">
+              <span>${j.label_yue} <small class="muted">(${j.name})</small></span>
+              <strong id="val-${j.name}">${cur.toFixed(0)}° 🔒</strong>
+            </div>
+          </div>`;
+      } else {
+        lowerHtml += `
+          <div class="slider-row">
+            <div class="slider-top">
+              <span>${j.label_yue} <small class="muted">(${j.name})</small></span>
+              <strong id="val-${j.name}">${cur.toFixed(0)}°</strong>
+            </div>
+            <input type="range" id="slider-${j.name}" data-joint="${j.name}"
+                   min="${j.min_deg}" max="${j.max_deg}" step="1" value="${cur}" />
+          </div>`;
+      }
     });
   lowerEl.innerHTML = lowerHtml;
 
-  upperEl.querySelectorAll("input[data-joint]").forEach((inp) => {
-    inp.addEventListener("input", async (e) => {
-      const joint = e.target.dataset.joint;
-      const val = parseFloat(e.target.value);
-      document.getElementById(`val-${joint}`).textContent = `${val.toFixed(0)}°`;
-      try {
-        const res = await api("/api/pose", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ joints: { [joint]: val } }),
-        });
-        state.pose = res.pose;
-        renderAvatar();
-      } catch (err) {
-        toast(err.message);
-      }
+  const bindSliderInputs = (container) => {
+    container.querySelectorAll("input[data-joint]").forEach((inp) => {
+      inp.addEventListener("input", async (e) => {
+        const joint = e.target.dataset.joint;
+        const val = parseFloat(e.target.value);
+        document.getElementById(`val-${joint}`).textContent = `${val.toFixed(0)}°`;
+        try {
+          const res = await api("/api/pose", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ joints: { [joint]: val } }),
+          });
+          state.pose = res.pose;
+          renderAvatar();
+        } catch (err) {
+          toast(err.message);
+        }
+      });
     });
-  });
+  };
+  bindSliderInputs(upperEl);
+  bindSliderInputs(lowerEl);
 }
 
 // ---- TASK STUDIO ----
@@ -1537,6 +1555,38 @@ function wireEvents() {
   document.querySelector("[data-quick-seated]").addEventListener("click", () =>
     api("/api/pose/seated", { method: "POST" }).catch((e) => toast(e.message))
   );
+  const standUpBtn = document.getElementById("standUpBtn");
+  if (standUpBtn) {
+    standUpBtn.addEventListener("click", async () => {
+      try {
+        toast("🧍 Standing up slowly (m_standup_0000.act)...");
+        const res = await api("/api/pose/stand", { method: "POST" });
+        if (res.safety) state.safety = res.safety;
+        if (res.pose) state.pose = res.pose;
+        renderStatusBar();
+        renderAvatar();
+        toast("🧍 ATOM is standing! Leg torque held.");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+  }
+  const sitDownBtn = document.getElementById("sitDownBtn");
+  if (sitDownBtn) {
+    sitDownBtn.addEventListener("click", async () => {
+      try {
+        toast("🪑 Sitting down slowly (m_sitdown_000.act)...");
+        const res = await api("/api/pose/sit", { method: "POST" });
+        if (res.safety) state.safety = res.safety;
+        if (res.pose) state.pose = res.pose;
+        renderStatusBar();
+        renderAvatar();
+        toast("🪑 ATOM is seated safely.");
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+  }
   document.querySelectorAll("[data-quick-motion]").forEach((btn) =>
     btn.addEventListener("click", () =>
       api(`/api/motions/${btn.dataset.quickMotion}/play`, { method: "POST" }).catch((e) => toast(e.message))

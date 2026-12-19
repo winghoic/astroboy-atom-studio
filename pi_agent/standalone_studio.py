@@ -95,16 +95,16 @@ SERVO_LIMITS = {
     7: (-195.0, 28.0),   # Left Shoulder Pitch (factory -200..+30)
     8: (-12.0, 95.0),    # Left Shoulder Roll
     9: (-95.0, 4.0),     # Left Elbow
-    10: (-35.0, 35.0),   # Right Hip Yaw
-    11: (-25.0, 35.0),   # Right Hip Roll
-    12: (-110.0, 95.0),  # Right Hip Pitch
-    13: (-10.0, 140.0),  # Right Knee Pitch
-    14: (-65.0, 40.0),   # Right Ankle Pitch
-    15: (-35.0, 35.0),   # Left Hip Yaw
-    16: (-25.0, 35.0),   # Left Hip Roll
-    17: (-110.0, 95.0),  # Left Hip Pitch
-    18: (-10.0, 140.0),  # Left Knee Pitch
-    19: (-65.0, 40.0),   # Left Ankle Pitch
+    10: (-90.0, 40.0),   # Right Hip Roll (xmosStub ID 10, S010)
+    11: (-90.0, 15.0),   # Right Hip Pitch (xmosStub ID 11, S011; seated -89, standing 0)
+    12: (-5.0, 140.0),   # Right Knee Pitch (xmosStub ID 12, S012; seated +136, standing 0)
+    13: (-65.0, 60.0),   # Right Ankle Pitch (xmosStub ID 13, S013; seated -61, standing 0)
+    14: (-25.0, 60.0),   # Right Ankle Roll (xmosStub ID 14, S014)
+    15: (-90.0, 40.0),   # Left Hip Roll (xmosStub ID 15, S016)
+    16: (-90.0, 15.0),   # Left Hip Pitch (xmosStub ID 16, S017; seated -89, standing 0)
+    17: (-5.0, 140.0),   # Left Knee Pitch (xmosStub ID 17, S018; seated +135, standing 0)
+    18: (-65.0, 60.0),   # Left Ankle Pitch (xmosStub ID 18, S019; seated -60, standing 0)
+    19: (-60.0, 25.0),   # Left Ankle Roll (xmosStub ID 19, S020)
 }
 
 VOICE_PRESETS = {
@@ -208,7 +208,9 @@ _TIME_TRIGGERS_YUE = ("幾點", "幾多點", "幾點鐘", "報時", "幾時", "�
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 # Original Kodansha ATOM Factory Media (Dances, Anime Videos, Songs)
-# S001..S008 in .act files correspond directly to rows 1..8 of ServoBasicTable.def
+# Hardware-verified via xmosStub ShowActu + Torque bit probe & writeMotion.log:
+# S001..S008 = Upper body (IDs 2..9), S010..S014 = Right Leg (IDs 10..14), S016..S020 = Left Leg (IDs 15..19)
+# (S009 & S015 are unused -1 slots; all leg angles pass directly to xmosStub with +1.0 sign!)
 ACT_CHANNEL_TO_SERVO = {
     "S001": (2, "head_pitch"),
     "S002": (3, "head_yaw"),
@@ -218,7 +220,19 @@ ACT_CHANNEL_TO_SERVO = {
     "S006": (4, "r_shoulder_pitch"),
     "S007": (5, "r_shoulder_roll"),
     "S008": (6, "r_elbow_pitch"),
+    "S010": (10, "r_hip_roll"),
+    "S011": (11, "r_hip_pitch"),
+    "S012": (12, "r_knee_pitch"),
+    "S013": (13, "r_ankle_pitch"),
+    "S014": (14, "r_ankle_roll"),
+    "S016": (15, "l_hip_roll"),
+    "S017": (16, "l_hip_pitch"),
+    "S018": (17, "l_knee_pitch"),
+    "S019": (18, "l_ankle_pitch"),
+    "S020": (19, "l_ankle_roll"),
 }
+STANDUP_ACT_PATH = "/home/atom/AtomData/etc/motion/Motion/m_standup_0000.act"
+SITDOWN_ACT_PATH = "/home/atom/AtomData/etc/motion/Motion/m_sitdown_000.act"
 
 FACTORY_DANCES = [
     {
@@ -628,6 +642,7 @@ class ActuatorSession:
         self._last_hw_angles = {}
         self._last_move_ts = 0.0
         self._relax_timer = None
+        self.keep_standing_torque = False
 
     def _read_count(self, marker, count=1, timeout=2.5):
         buf = bytearray()
@@ -737,6 +752,8 @@ class ActuatorSession:
 
     def _auto_relax_if_idle(self):
         with self._lock:
+            if self.keep_standing_torque:
+                return
             if self._proc is None or self._proc.poll() is not None:
                 return
             if time.time() - self._last_move_ts < 11.5:
@@ -989,8 +1006,9 @@ class AtomStandaloneStudio:
         self.joint_by_name = {j["name"]: j for j in self.joints}
         self.pose = {j["name"]: float(j["seated_deg"]) for j in self.joints}
 
-        # Safety
-        self.upper_body_only = True
+        # Safety (ATOM_UPPER_BODY_ONLY persisted in .env)
+        self.upper_body_only = self.env.get("ATOM_UPPER_BODY_ONLY", "true").strip().lower() not in ("0", "false", "no", "off")
+        self.posture = "seated"
         self.speed_scale = 0.55
         self.estop_active = False
         self.expression = "neutral"
@@ -1219,6 +1237,8 @@ class AtomStandaloneStudio:
             "upper_body_only": self.upper_body_only,
             "speed_scale": self.speed_scale,
             "locked_region": "lower" if self.upper_body_only else None,
+            "posture": self.posture,
+            "standing_torque_held": bool(self.actuator.keep_standing_torque),
         }
 
     def driver_status(self):
@@ -2112,10 +2132,80 @@ class AtomStandaloneStudio:
             for j in self.joints
             if (not self.upper_body_only or j["region"] == "upper")
         }
-        return self.interpolate_to(seated, duration_ms=duration_ms)
+        res = self.interpolate_to(seated, duration_ms=duration_ms)
+        if not self.upper_body_only:
+            self.posture = "seated"
+            self.actuator.keep_standing_torque = False
+            self.actuator._schedule_auto_relax()
+            self.broadcast("safety")
+        return res
+
+    def return_to_standing_neutral(self, duration_ms=1000):
+        if self.upper_body_only:
+            return self.return_to_seated(duration_ms=duration_ms)
+        self.actuator.keep_standing_torque = True
+        standing = {j["name"]: float(j["neutral_deg"]) for j in self.joints}
+        res = self.interpolate_to(standing, duration_ms=duration_ms)
+        self.posture = "standing"
+        self.broadcast("safety")
+        return res
+
+    def _play_posture_act(self, act_path, target_posture):
+        self._touch_activity()
+        if self.estop_active:
+            raise RuntimeError("Emergency Stop is active. Clear E-Stop first.")
+        if self.upper_body_only:
+            raise RuntimeError("Upper-Body Safe Lock is ON. Turn it OFF first to move legs.")
+        if not os.path.exists(act_path):
+            raise RuntimeError("Factory posture file missing: " + act_path)
+        self.stop_patrol()
+        self.stop_factory_media()
+        timeline = self._parse_act_files([act_path], upper_body_only=False)
+        if not timeline:
+            raise RuntimeError("No keyframes found in " + act_path)
+        # Hold leg torque throughout the entire posture transition
+        self.actuator.keep_standing_torque = True
+        with self._motion_lock:
+            n = len(timeline)
+            for idx in range(n):
+                if self.estop_active:
+                    break
+                pose_t, servos, ui_joints = timeline[idx]
+                next_t = timeline[idx + 1][0] if idx + 1 < n else (pose_t + 1.0)
+                step_sec = max(1.0, min(3.0, next_t - pose_t))
+                self.pose.update(ui_joints)
+                self.broadcast("pose")
+                if self._hw_enabled and servos:
+                    hw_sec = self.actuator.move_servos(servos, duration_ms=int(round(step_sec * 1000)), upper_body_only=False)
+                    time.sleep(max(step_sec, float(hw_sec)))
+                else:
+                    time.sleep(0.35)
+        if not self.estop_active:
+            self.posture = target_posture
+            if target_posture == "seated":
+                self.actuator.keep_standing_torque = False
+                self.actuator._schedule_auto_relax()
+            else:
+                self.actuator.keep_standing_torque = True
+            self.broadcast("safety")
+        return {"ok": True, "posture": self.posture, "pose": dict(self.pose), "safety": self.safety_status()}
+
+    def play_stand_up(self):
+        self.expression = "excited"
+        self.speech_caption = "🧍 慢慢企起身啦！準備好全身跳舞！"
+        self.set_eye_light(preset="cyan", on=True, mode="solid")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[STAND]", "text": "企起身 (m_standup_0000.act)"})
+        return self._play_posture_act(STANDUP_ACT_PATH, "standing")
+
+    def play_sit_down(self):
+        self.expression = "neutral"
+        self.speech_caption = "🪑 慢慢坐返低休息先！"
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "坐低 (m_sitdown_000.act)"})
+        return self._play_posture_act(SITDOWN_ACT_PATH, "seated")
 
     def emergency_stop(self):
         self.estop_active = True
+        self.actuator.keep_standing_torque = False
         self.stop_patrol()
         self.stop_factory_media()
         if self._hw_enabled:
@@ -2371,7 +2461,7 @@ class AtomStandaloneStudio:
         return None, None
 
     @staticmethod
-    def _parse_act_files(act_paths):
+    def _parse_act_files(act_paths, upper_body_only=True):
         """Parses Kodansha A31ACTTXT_100 .act files into timeline [(time_sec, {servo_id: deg}, {joint_name: ui_deg})]."""
         timeline = []
         offset_sec = 0.0
@@ -2404,6 +2494,8 @@ class AtomStandaloneStudio:
                         parts = line.split(":")
                         if len(parts) >= 3 and parts[1] in ACT_CHANNEL_TO_SERVO:
                             sid, jname = ACT_CHANNEL_TO_SERVO[parts[1]]
+                            if upper_body_only and sid not in UPPER_BODY_IDS:
+                                continue
                             try:
                                 deg = float(parts[2])
                             except Exception:
@@ -2568,9 +2660,16 @@ class AtomStandaloneStudio:
         item = next((d for d in FACTORY_DANCES if d["id"] == dance_id), None)
         if not item:
             raise KeyError("Dance not found: " + str(dance_id))
-        timeline = self._parse_act_files(item["acts"])
+        use_upper_only = bool(self.upper_body_only)
+        timeline = self._parse_act_files(item["acts"], upper_body_only=use_upper_only)
         if not timeline:
             raise RuntimeError("No choreography keyframes found for " + dance_id)
+        uses_legs = (not use_upper_only) and any(
+            sid not in UPPER_BODY_IDS for _, svs, _ in timeline for sid in svs
+        )
+        if uses_legs:
+            self.actuator.keep_standing_torque = True
+            self.posture = "standing"
 
         self.stop_factory_media()
         self._media_stop.clear()
@@ -2579,11 +2678,16 @@ class AtomStandaloneStudio:
         with self._media_lock:
             proc = self._spawn_gst_media(media_file, with_video=has_vid) if (media_file and os.path.exists(media_file)) else None
             self._media_proc = proc
-            self._media_now = {"kind": "dance", "id": item["id"], "title": item["title_yue"], "has_video": has_vid}
+            self._media_now = {
+                "kind": "dance",
+                "id": item["id"],
+                "title": item["title_yue"] + (" [全身]" if uses_legs else ""),
+                "has_video": has_vid,
+            }
         self.expression = "excited"
         self.speech_caption = "💃 跳緊：" + item["title_yue"]
         self.set_eye_light(hex_color="#ff3399", on=True, mode="rainbow")
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[DANCE]", "text": item["title_yue"]})
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[DANCE]", "text": self._media_now["title"]})
         self.broadcast("media", {"media": self._media_now})
 
         def _dance_loop():
@@ -2616,7 +2720,7 @@ class AtomStandaloneStudio:
                     self.broadcast("pose")
                     if self._hw_enabled:
                         try:
-                            self.actuator.move_servos(servos, duration_ms=1000, upper_body_only=True)
+                            self.actuator.move_servos(servos, duration_ms=1000, upper_body_only=use_upper_only)
                         except Exception as exc:
                             print("DANCE_SERVO_ERR:", exc, flush=True)
                     idx += 1
@@ -2628,7 +2732,10 @@ class AtomStandaloneStudio:
             finally:
                 if not self.estop_active:
                     try:
-                        self.return_to_seated(duration_ms=1000)
+                        if self.posture == "standing" and not self.upper_body_only:
+                            self.return_to_standing_neutral(duration_ms=1000)
+                        else:
+                            self.return_to_seated(duration_ms=1000)
                     except Exception:
                         pass
                 with self._media_lock:
@@ -4207,6 +4314,53 @@ class AtomStandaloneStudio:
                 self.broadcast("speak", {"text": msg, "lang": "zh-HK", "audio": tts_meta})
                 return {"reply_yue": msg, "mode": "instant_gesture", "tool_events": [{"tool": "play_motion", "args": {"motion_id": mid}}], "tts": tts_meta}
 
+        # 7a. Full-Body Stand Up / Sit Down / Unlock Cantonese Voice Commands
+        if any(w in lower for w in ("解鎖下半身", "解鎖全身", "開全身模式", "解除安全鎖", "unlock legs", "unlock lower")):
+            self.upper_body_only = False
+            _save_env_values(self.env_path, {"ATOM_UPPER_BODY_ONLY": "false"})
+            self.broadcast("safety")
+            msg = "收到！已經解鎖全身關節啦！記得放好我喺平地或者支架上面，你可以叫我「企起身」或者「跳舞」呀！"
+            tts_meta = self.synthesize_tts(msg, speak_on_robot=True)
+            self.expression = "excited"
+            self.speech_caption = msg
+            self.broadcast("speak", {"text": msg, "lang": "zh-HK", "audio": tts_meta})
+            return {"reply_yue": msg, "mode": "instant_safety", "tool_events": [{"tool": "set_safety", "upper_body_only": False}], "tts": tts_meta}
+        if any(w in lower for w in ("鎖返下半身", "鎖住下半身", "開安全鎖", "上半身安全鎖", "lock legs", "lock lower")):
+            self.upper_body_only = True
+            if self.posture == "seated":
+                self.actuator.keep_standing_torque = False
+            _save_env_values(self.env_path, {"ATOM_UPPER_BODY_ONLY": "true"})
+            self.broadcast("safety")
+            msg = "好呀，已經開返上半身安全鎖啦！"
+            tts_meta = self.synthesize_tts(msg, speak_on_robot=True)
+            self.expression = "happy"
+            self.speech_caption = msg
+            self.broadcast("speak", {"text": msg, "lang": "zh-HK", "audio": tts_meta})
+            return {"reply_yue": msg, "mode": "instant_safety", "tool_events": [{"tool": "set_safety", "upper_body_only": True}], "tts": tts_meta}
+        if any(w in lower for w in ("企起身", "站起來", "企起來", "企直", "站直", "stand up")):
+            if self.upper_body_only:
+                msg = "我而家開住上半身安全鎖呀，同我講「解鎖下半身」或者喺控制台解鎖先可以企起身！"
+            else:
+                msg = "好呀！小飛俠慢慢企起身啦，睇住平衡呀！"
+                threading.Thread(target=self.play_stand_up, daemon=True).start()
+            tts_meta = self.synthesize_tts(msg, speak_on_robot=True)
+            self.expression = "excited"
+            self.speech_caption = msg
+            self.broadcast("speak", {"text": msg, "lang": "zh-HK", "audio": tts_meta})
+            return {"reply_yue": msg, "mode": "instant_posture", "tool_events": [{"tool": "play_stand_up"}], "tts": tts_meta}
+        if any(w in lower for w in ("坐低", "坐下", "坐返低", "坐返好", "sit down")):
+            if self.upper_body_only:
+                self.return_to_seated(duration_ms=900)
+                msg = "好呀，上半身返返去坐低姿勢啦！"
+            else:
+                msg = "好呀！小飛俠慢慢坐返低休息先！"
+                threading.Thread(target=self.play_sit_down, daemon=True).start()
+            tts_meta = self.synthesize_tts(msg, speak_on_robot=True)
+            self.expression = "happy"
+            self.speech_caption = msg
+            self.broadcast("speak", {"text": msg, "lang": "zh-HK", "audio": tts_meta})
+            return {"reply_yue": msg, "mode": "instant_posture", "tool_events": [{"tool": "play_sit_down"}], "tts": tts_meta}
+
         # 7b. Eye Light & Color Cantonese Voice Commands
         if any(w in lower for w in ("眼燈", "眼睛燈", "對眼", "眼色", "隻眼", "開燈", "熄燈")):
             if any(w in lower for w in ("熄", "關", "off")):
@@ -5104,10 +5258,27 @@ class StudioHandler(BaseHTTPRequestHandler):
             except RuntimeError as exc:
                 self._send_json({"error": str(exc)}, status=409)
             return
+        if path == "/api/pose/stand":
+            try:
+                self._send_json(STUDIO.play_stand_up())
+            except RuntimeError as exc:
+                self._send_json({"error": str(exc)}, status=409)
+            return
+        if path == "/api/pose/sit":
+            try:
+                self._send_json(STUDIO.play_sit_down())
+            except RuntimeError as exc:
+                self._send_json({"error": str(exc)}, status=409)
+            return
         if path == "/api/safety":
             body = self._read_json()
             if "upper_body_only" in body:
                 STUDIO.upper_body_only = bool(body["upper_body_only"])
+                if STUDIO.upper_body_only and STUDIO.posture == "seated":
+                    STUDIO.actuator.keep_standing_torque = False
+                _save_env_values(STUDIO.env_path, {
+                    "ATOM_UPPER_BODY_ONLY": "true" if STUDIO.upper_body_only else "false",
+                })
             if "speed_scale" in body:
                 STUDIO.speed_scale = max(0.15, min(1.0, float(body["speed_scale"])))
             STUDIO.broadcast("safety")
