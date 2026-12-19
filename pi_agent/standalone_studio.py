@@ -2929,36 +2929,59 @@ class AtomStandaloneStudio:
         }
 
         hw_res = {}
-        with self._motion_lock:
-            if self._hw_enabled and os.path.exists(STM32_TOOL):
+        # Mute pelvis speaker sink during seated transition to prevent servo PWM EMI noise in speaker
+        muted_for_sit = False
+        if self._hw_enabled and target_posture == "seated":
+            try:
+                _run(["/usr/bin/pacmd", "set-sink-mute", "alsa_output.platform-soc_sound.analog-stereo", "1"], timeout=2)
+                muted_for_sit = True
+            except Exception:
+                pass
+        try:
+            with self._motion_lock:
+                if self._hw_enabled and os.path.exists(STM32_TOOL):
+                    try:
+                        _run([STM32_TOOL, "-61"], timeout=3)
+                    except Exception:
+                        pass
+                if not self.estop_active:
+                    if self._hw_enabled:
+                        hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
+                    self.pose.update(prep_ui)
+                    self.broadcast("pose")
+                    self._wait_interruptible(0.85)
+                if not self.estop_active:
+                    if self._hw_enabled:
+                        hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
+                    self.pose.update(leg_ui)
+                    self.broadcast("pose")
+                    self._wait_interruptible(float(duration_sec) + 0.35)
+                if not self.estop_active and target_posture == "seated":
+                    self.actuator.keep_standing_torque = False
+                    # Immediately relax torque once seated (matches Kodansha FinMotion) -> eliminates 12s stall buzz & EMI!
+                    if self._hw_enabled:
+                        try:
+                            self.actuator.set_torque([], False, upper_body_only=False)
+                        except Exception:
+                            pass
+
+            if not self.estop_active:
+                self.posture = target_posture
+                if target_posture == "seated":
+                    self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
+                    self.actuator.keep_standing_torque = False
+                else:
+                    self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
+                    self.actuator.keep_standing_torque = True
+                self.broadcast("pose")
+                self.broadcast("safety")
+        finally:
+            if muted_for_sit:
                 try:
-                    _run([STM32_TOOL, "-61"], timeout=3)
+                    time.sleep(0.15)
+                    _run(["/usr/bin/pacmd", "set-sink-mute", "alsa_output.platform-soc_sound.analog-stereo", "0"], timeout=2)
                 except Exception:
                     pass
-            if not self.estop_active:
-                if self._hw_enabled:
-                    hw_res["prep"] = self.actuator.drive_sync_batch(prep_hw, duration_sec=0.8, enable_all_torque=True)
-                self.pose.update(prep_ui)
-                self.broadcast("pose")
-                self._wait_interruptible(0.85)
-            if not self.estop_active:
-                if self._hw_enabled:
-                    hw_res["legs"] = self.actuator.drive_sync_batch(leg_hw, duration_sec=float(duration_sec), enable_all_torque=False)
-                self.pose.update(leg_ui)
-                self.broadcast("pose")
-                self._wait_interruptible(float(duration_sec) + 0.35)
-
-        if not self.estop_active:
-            self.posture = target_posture
-            if target_posture == "seated":
-                self.pose.update({j["name"]: float(j["seated_deg"]) for j in self.joints})
-                self.actuator.keep_standing_torque = False
-                self.actuator._schedule_auto_relax()
-            else:
-                self.pose.update({j["name"]: float(j["neutral_deg"]) for j in self.joints})
-                self.actuator.keep_standing_torque = True
-            self.broadcast("pose")
-            self.broadcast("safety")
         return {
             "ok": not self.estop_active,
             "posture": self.posture,
@@ -2981,8 +3004,8 @@ class AtomStandaloneStudio:
     def play_sit_down(self):
         self.expression = "neutral"
         self.speech_caption = "🪑 平衡同步坐低中（雙腳平貼地面 · 3 秒慢速蹲坐）..."
-        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速連續平衡: -86°/+134°/-60°)"})
-        res = self._run_flatfoot_posture(-86.0, 134.0, -60.0, duration_sec=3, target_posture="seated")
+        self.broadcast("terminal_log", {"role": "exec", "prefix": "[SIT]", "text": "雙腳同步平貼坐低 (3s 慢速連續平衡 + 自動放鬆)"})
+        res = self._run_flatfoot_posture(-88.0, 135.5, -61.0, duration_sec=3, target_posture="seated")
         if not self.estop_active:
             self.speech_caption = "🪑 坐好啦！休息一陣先！"
             self.broadcast("expression")

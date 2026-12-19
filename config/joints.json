@@ -139,7 +139,7 @@
       "min_deg": -90.0,
       "max_deg": 15.0,
       "neutral_deg": 0.0,
-      "seated_deg": -86.0,
+      "seated_deg": -88.0,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
@@ -153,7 +153,7 @@
       "min_deg": -5.0,
       "max_deg": 140.0,
       "neutral_deg": 0.0,
-      "seated_deg": 134.0,
+      "seated_deg": 135.5,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
@@ -167,7 +167,7 @@
       "min_deg": -65.0,
       "max_deg": 60.0,
       "neutral_deg": 0.0,
-      "seated_deg": -60.0,
+      "seated_deg": -61.0,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
@@ -209,7 +209,7 @@
       "min_deg": -90.0,
       "max_deg": 15.0,
       "neutral_deg": 0.0,
-      "seated_deg": -86.0,
+      "seated_deg": -88.0,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
@@ -223,7 +223,7 @@
       "min_deg": -5.0,
       "max_deg": 140.0,
       "neutral_deg": 0.0,
-      "seated_deg": 134.0,
+      "seated_deg": 135.5,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
@@ -237,7 +237,7 @@
       "min_deg": -65.0,
       "max_deg": 60.0,
       "neutral_deg": 0.0,
-      "seated_deg": -60.0,
+      "seated_deg": -61.0,
       "max_deg_per_sec": 60.0,
       "zero_offset": 0.0
     },
