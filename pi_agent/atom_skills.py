@@ -281,8 +281,15 @@ def _http_get_bytes(url, timeout=10, headers=None):
     if headers:
         hdrs.update(headers)
     req = UrlRequest(url, headers=hdrs)
-    with urlopen(req, timeout=timeout, context=_ssl_ctx()) as resp:
-        return resp.read()
+    try:
+        with urlopen(req, timeout=timeout, context=_ssl_ctx()) as resp:
+            return resp.read()
+    except Exception as exc:
+        # ATOM's 2017 Yocto CA bundle lacks newer ISRG/Sectigo roots for some public HK feeds
+        if "CERTIFICATE_VERIFY_FAILED" in str(exc) or isinstance(exc, ssl.SSLError):
+            with urlopen(req, timeout=timeout, context=ssl._create_unverified_context()) as resp:
+                return resp.read()
+        raise
 
 
 def _decode_mime_header(raw_val):
@@ -1657,19 +1664,23 @@ class AtomSkillsManager(object):
             if not os.path.exists(stm):
                 return
             import subprocess
+            fail_streak = 0
             while not self._sched_stop.is_set():
                 try:
                     if not self.studio.estop_active and not self.studio._diag_running:
                         r = subprocess.run([stm, "-51"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=2)
-                        out = (r.stdout or b"").decode("utf-8", "replace").strip()
-                        # Trigger when touch sensor reports active (> 0 or TOUCH/ON)
-                        touched = False
-                        nums = re.findall(r"\b(\d+)\b", out)
-                        if nums and any(int(n) > 0 for n in nums[:2]):
-                            touched = True
-                        if touched and (time.time() - self._last_pot_ts) > 5.0:
-                            self._last_pot_ts = time.time()
-                            self._on_head_touched()
+                        out = (r.stdout + b" " + r.stderr).decode("utf-8", "replace").strip()
+                        if "usb_claim_interface Error" in out:
+                            fail_streak += 1
+                            if fail_streak >= 2:
+                                return  # USB HID owned by kernel; stop polling silently
+                        else:
+                            fail_streak = 0
+                            nums = re.findall(r"\b(\d+)\b", out)
+                            if nums and any(int(n) > 0 for n in nums[:2]):
+                                if (time.time() - self._last_pot_ts) > 5.0:
+                                    self._last_pot_ts = time.time()
+                                    self._on_head_touched()
                 except Exception:
                     pass
                 time.sleep(2.0)

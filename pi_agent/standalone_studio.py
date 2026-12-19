@@ -1327,33 +1327,34 @@ class AtomStandaloneStudio:
             try:
                 r_vol = _run([STM32_TOOL, "-bat_vol"], timeout=3)
                 txt_v = (r_vol.stdout + b" " + r_vol.stderr).decode("utf-8", "replace")
-                v = self._parse_first_int(txt_v)
-                if v is not None and v > 0:
-                    bat_mv = v if v >= 1000 else (v * 100 if v >= 50 else v * 1000)
-            except Exception:
-                pass
-            try:
-                r_tmp = _run([STM32_TOOL, "-bat_temp"], timeout=3)
-                txt_t = (r_tmp.stdout + b" " + r_tmp.stderr).decode("utf-8", "replace")
-                t = self._parse_first_int(txt_t)
-                if t is not None:
-                    bat_temp = round(t / 10.0, 1) if abs(t) > 100 else float(t)
-            except Exception:
-                pass
-            try:
-                r_ac = _run([STM32_TOOL, "-is_ac"], timeout=3)
-                txt_a = (r_ac.stdout + b" " + r_ac.stderr).decode("utf-8", "replace").strip()
-                av = self._parse_first_int(txt_a)
-                if av is not None:
-                    ac_conn = bool(av)
+                m_ac = re.search(r"AC[^\r\n]*---\s*(\d+)", txt_v)
+                if m_ac:
+                    ac_conn = (int(m_ac.group(1)) != 0)
+                m_bv = re.search(r"バッテリ電圧[^\r\n]*---\s*(\d+)", txt_v)
+                if m_bv:
+                    bat_mv = int(m_bv.group(1))
+                else:
+                    m_sv = re.search(r"VOL=(\d+)", txt_v)
+                    if m_sv:
+                        bat_mv = int(m_sv.group(1))
+                m_bt = re.search(r"バッテリ温度[^\r\n]*---\s*(\d+)", txt_v)
+                if m_bt:
+                    raw_t = int(m_bt.group(1))
+                    # Only accept valid Celsius readings (ignore raw NTC ADC values > 950)
+                    if 5 <= raw_t <= 95:
+                        bat_temp = float(raw_t)
+                    elif 100 <= raw_t <= 950:
+                        bat_temp = round(raw_t / 10.0, 1)
             except Exception:
                 pass
             try:
                 r_st = _run([STM32_TOOL, "-6"], timeout=3)
                 txt_s = (r_st.stdout + b" " + r_st.stderr).decode("utf-8", "replace")
-                nums = [int(x) for x in re.findall(r"-?\d+", txt_s)]
-                if len(nums) >= 2 and 0 <= nums[-1] <= 100 and bat_pct is None:
-                    bat_pct = nums[-1]
+                m_pct = re.search(r"result\s*=\s*\d+\s*,\s*\[(\d+)\]", txt_s)
+                if m_pct:
+                    pv = int(m_pct.group(1))
+                    if 0 <= pv <= 105:
+                        bat_pct = min(100, pv)
             except Exception:
                 pass
 
@@ -1362,6 +1363,8 @@ class AtomStandaloneStudio:
                 bat_pct = max(0, min(100, int(round((bat_mv - 9800.0) * 100.0 / 2800.0))))
             elif bat_mv >= 5800:
                 bat_pct = max(0, min(100, int(round((bat_mv - 6400.0) * 100.0 / 2000.0))))
+            elif 2800 <= bat_mv <= 4400:
+                bat_pct = max(0, min(100, int(round((bat_mv - 3200.0) * 100.0 / 950.0))))
 
         servo_max = self.health.get("servo_max_temp_c")
         if cpu_temp is not None:
