@@ -1,0 +1,128 @@
+{
+  "id": "hand_spin",
+  "name": "Hand & Arm Spin",
+  "name_yue": "雙手轉圈 (旋轉手臂)",
+  "description": "Smoothly spins both arms in coordinated circular windmill arcs using full factory shoulder pitch, roll, and elbow range.",
+  "upper_body_only": true,
+  "eye_light": {
+    "on": true,
+    "hex": "#00e5ff",
+    "mode": "rainbow"
+  },
+  "keyframes": [
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 6.0,
+        "r_shoulder_pitch": 90.0,
+        "r_shoulder_roll": 25.0,
+        "r_elbow_pitch": 25.0,
+        "l_shoulder_pitch": 90.0,
+        "l_shoulder_roll": 25.0,
+        "l_elbow_pitch": 25.0
+      },
+      "note": "Arms forward"
+    },
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 10.0,
+        "r_shoulder_pitch": 180.0,
+        "r_shoulder_roll": 45.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 180.0,
+        "l_shoulder_roll": 45.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Sweep overhead (Spin 1 top)"
+    },
+    {
+      "duration_ms": 520,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -10.0,
+        "r_shoulder_pitch": 90.0,
+        "r_shoulder_roll": 90.0,
+        "r_elbow_pitch": 40.0,
+        "l_shoulder_pitch": 90.0,
+        "l_shoulder_roll": 90.0,
+        "l_elbow_pitch": 40.0
+      },
+      "note": "Sweep wide outward"
+    },
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "r_shoulder_pitch": -20.0,
+        "r_shoulder_roll": 20.0,
+        "r_elbow_pitch": 20.0,
+        "l_shoulder_pitch": -20.0,
+        "l_shoulder_roll": 20.0,
+        "l_elbow_pitch": 20.0
+      },
+      "note": "Sweep down & back (Spin 1 bottom)"
+    },
+    {
+      "duration_ms": 480,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": -10.0,
+        "r_shoulder_pitch": 95.0,
+        "r_shoulder_roll": 25.0,
+        "r_elbow_pitch": 25.0,
+        "l_shoulder_pitch": 95.0,
+        "l_shoulder_roll": 25.0,
+        "l_elbow_pitch": 25.0
+      },
+      "note": "Spin 2 forward"
+    },
+    {
+      "duration_ms": 500,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 10.0,
+        "r_shoulder_pitch": 185.0,
+        "r_shoulder_roll": 50.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 185.0,
+        "l_shoulder_roll": 50.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Spin 2 overhead"
+    },
+    {
+      "duration_ms": 520,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "r_shoulder_pitch": 85.0,
+        "r_shoulder_roll": 90.0,
+        "r_elbow_pitch": 35.0,
+        "l_shoulder_pitch": 85.0,
+        "l_shoulder_roll": 90.0,
+        "l_elbow_pitch": 35.0
+      },
+      "note": "Spin 2 wide outward"
+    },
+    {
+      "duration_ms": 600,
+      "easing": "ease_in_out",
+      "joints": {
+        "head_yaw": 0.0,
+        "head_pitch": 0.0,
+        "r_shoulder_pitch": 0.0,
+        "r_shoulder_roll": 10.0,
+        "r_elbow_pitch": 15.0,
+        "l_shoulder_pitch": 0.0,
+        "l_shoulder_roll": 10.0,
+        "l_elbow_pitch": 15.0
+      },
+      "note": "Return smoothly to seated neutral"
+    }
+  ]
+}

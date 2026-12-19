@@ -89,10 +89,10 @@ UPPER_BODY_IDS = set([2, 3, 4, 5, 6, 7, 8, 9])
 SERVO_LIMITS = {
     2: (-40.0, 12.0),    # Head Pitch
     3: (-58.0, 58.0),    # Head Yaw
-    4: (-160.0, 28.0),   # Right Shoulder Pitch
+    4: (-195.0, 28.0),   # Right Shoulder Pitch (factory -200..+30)
     5: (-95.0, 12.0),    # Right Shoulder Roll
     6: (-4.0, 95.0),     # Right Elbow
-    7: (-160.0, 28.0),   # Left Shoulder Pitch
+    7: (-195.0, 28.0),   # Left Shoulder Pitch (factory -200..+30)
     8: (-12.0, 95.0),    # Left Shoulder Roll
     9: (-95.0, 4.0),     # Left Elbow
     10: (-35.0, 35.0),   # Right Hip Yaw
@@ -190,6 +190,7 @@ MOTION_DEFAULT_EYE_LIGHTS = {
     "bow_polite":      {"on": True, "hex": "#ffffff", "mode": "solid"},
     "look_around":     {"on": True, "hex": "#0044ff", "mode": "solid"},
     "morning_stretch": {"on": True, "hex": "#ffe600", "mode": "solid"},
+    "hand_spin":       {"on": True, "hex": "#00e5ff", "mode": "rainbow"},
 }
 
 EXPRESSION_EYE_LIGHTS = {
@@ -4079,6 +4080,7 @@ class AtomStandaloneStudio:
         gesture_map = [
             (("揮手", "打招呼", "say hi", "哈囉"), "wave_hello", "哈囉！小飛俠向你揮手打招呼呀！"),
             (("舉手", "慶祝", "好嘢", "耶"), "celebrate", "耶！小飛俠幫你一齊慶祝呀！"),
+            (("轉手", "轉手臂", "轉圈", "雙手打圈", "旋轉手臂", "風車", "hand spin", "spin"), "hand_spin", "睇住啦！小飛俠雙手轉圈風車啟動！"),
             (("鞠躬", "敬禮"), "bow_polite", "多謝你呀！小飛俠向你鞠個躬！"),
             (("坐好", "返原位", "歸位"), "return_to_seated", "收到！我坐返好原位啦！"),
         ]
